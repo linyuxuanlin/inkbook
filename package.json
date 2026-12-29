@@ -1,6 +1,6 @@
 {
   "name": "inkbook-reflow",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Local-first PDF to EPUB 3 for six-inch e-ink readers",
   "type": "module",
   "license": "MIT",
@@ -29,6 +29,8 @@
     "bin/inkbook.mjs",
     "bin/mcp.mjs",
     "bin/local.mjs",
+    "bin/paths.mjs",
+    "bin/publish.mjs",
     "bin/convert.mjs",
     "bin/jobs.mjs",
     "src/core.mjs",

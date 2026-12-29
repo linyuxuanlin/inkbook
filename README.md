@@ -8,7 +8,7 @@ Use Node.js 22.13 or newer with npm. From the root of the [source checkout](http
 
 ```sh
 npm pack
-npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.0.tgz
+npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz
 export PATH="$PWD/inkbook-tools/node_modules/.bin:$PATH"
 inkbook --help
 ```
@@ -21,12 +21,20 @@ Installation needs the dependencies in your npm cache or access to their registr
 inkbook paper.pdf paper.epub --title "Field Notes" --lang en --columns auto
 ```
 
-Each PDF can be up to **100 MB (104857600 bytes) and 800 pages**. CLI and MCP need extractable text. A document with no readable text fails without producing a book. In mixed PDFs, pages without text get placeholders and warnings. Only the browser can keep scanned pages as fixed images. For adjustable text, install OCRmyPDF separately with the appropriate Tesseract language pack and run offline OCR first.
+Each PDF can be up to **100 MB (104857600 bytes) and 800 pages**. CLI and MCP need extractable text. If a page has no body text after repeated headers and footers are removed, CLI and MCP check its PDF drawing instructions. An empty instruction list gets a placeholder and warning in a mixed book. Image pages and pages that cannot be confirmed blank fail the job with `NO_TEXT` and one-based page numbers. A document with no readable text also fails. No EPUB is published for a failed conversion.
+
+The browser can preserve sparse pages as fixed images. These checks cannot detect missing text within otherwise readable pages. Compare the result with the PDF. For adjustable text, you can try offline OCR with OCRmyPDF and the appropriate Tesseract language pack. The example below skips pages with existing text, even a footer. Check every affected page before retrying.
 
 ```sh
 ocrmypdf --skip-text -l eng scan.pdf searchable.pdf
 inkbook searchable.pdf readable.epub
 ```
+
+## Local path safety
+
+Use only explicitly authorized paths. A single leading `./` is allowed on relative paths. Parent traversal, interior dot components, repeated separators and links are rejected. On macOS only the standard root-owned `/tmp` and `/var` aliases are recognized. MCP requires absolute paths.
+
+Local output requires a private, stable POSIX directory with hard links. Keep all ancestors and file names under trusted control throughout conversion. Avoid shared, synced or adversarial directories. The publisher checks the directory identity against an open handle, uses a separate process with that directory as its working directory, and verifies the staged and published file identities. It fails on detected substitutions and attempts to remove only its own entries. Node cannot atomically check an inode and unlink its name. Concurrent tampering between checks or a crash can still cause loss or leave files behind. Windows local publication is unsupported.
 
 ## Convert a batch
 

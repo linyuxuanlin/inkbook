@@ -11,7 +11,7 @@
 - [Source and license](https://github.com/linyuxuanlin/inkbook) provides the MIT source.
 - [Machine-readable tools and examples](https://inkbook.wiki-power.com/ai-tool.json)
 
-Each PDF can be up to 100 MB and 800 pages. CLI and MCP require extractable text. Run offline OCR for scans. The web converter can preserve scanned pages as fixed images. Inspect inferred reading order, code and tables. Conversion runs offline without uploads, keys or a hosted API. Keep paths, hashes and reports private.
+Each PDF can be up to 100 MB and 800 pages. CLI and MCP require extractable text. Image pages and uncertain pages without extracted body text fail the job with page numbers. Check any OCR results against the source. The web converter can preserve scanned pages as fixed images. Inspect inferred reading order, code and tables. Conversion runs offline without uploads, keys or a hosted API. Keep paths, hashes and reports private.
 
 ## Local CLI
 
@@ -19,12 +19,12 @@ Use Node.js 22.13 or newer. In a POSIX shell at the root of the source checkout,
 
 ```sh
 npm pack
-npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.0.tgz
+npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz
 export PATH="$PWD/inkbook-tools/node_modules/.bin:$PATH"
 inkbook paper.pdf paper.epub --lang en --columns auto
 ```
 
-Run `inkbook batch jobs.json` with 1 to 25 explicit jobs in a UTF-8 JSON file up to 256 KiB. Relative paths start at its directory. Use regular local files without links and distinct new outputs in existing directories with hard link support. No folder search or overwrite. Jobs run sequentially with a 120-second conversion limit each.
+Run `inkbook batch jobs.json` with 1 to 25 explicit jobs in a UTF-8 JSON file up to 256 KiB. Relative paths start at its directory. Use regular local files without links and distinct new outputs in private, stable POSIX directories with hard link support. Avoid shared folders, concurrent changes, parent traversal and internal dot components. A leading `./` is allowed for relative paths. No folder search or overwrite. Jobs run sequentially with a 120-second conversion limit each.
 
 ```json
 {"jobs":[{"input":"paper.pdf","output":"field.epub","columns":"two"},{"input":"notes.pdf","output":"notes.epub","lang":"zh-CN"}]}

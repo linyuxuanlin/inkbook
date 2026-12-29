@@ -1,6 +1,6 @@
 {
   "name": "inkbook",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Convert authorized local text PDFs to new reflowable EPUB 3 books, individually or in explicit batches.",
   "homepage": "https://inkbook.wiki-power.com/",
   "source": "https://github.com/linyuxuanlin/inkbook",
@@ -12,7 +12,7 @@
     "web": "https://inkbook.wiki-power.com/",
     "cli": {
       "requirements": "Node.js >=22.13.0 and npm. Run in a POSIX shell at the root of the source checkout.",
-      "installation": "npm pack && npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.0.tgz && export PATH=\"$PWD/inkbook-tools/node_modules/.bin:$PATH\"",
+      "installation": "npm pack && npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz && export PATH=\"$PWD/inkbook-tools/node_modules/.bin:$PATH\"",
       "command": "inkbook paper.pdf paper.epub --lang en --columns auto",
       "batch": "inkbook batch jobs.json",
       "manifest": {"jobs": [
@@ -43,8 +43,8 @@
   "job": "Required input and output. Optional title, lang (default en) and columns (auto, one, two). No other fields.",
   "batchReport": "JSON total, succeeded, failed and ordered results. Each item gives index, input, output, status and either error.code and error.message or pages, chapters, textChars, warnings, inputSha256 and outputSha256. Retry only failed items.",
   "limitations": [
-    "Up to 100 MB and 800 pages per PDF. CLI and MCP require extractable text. Run offline OCR for scans. The browser can preserve scanned pages as fixed images.",
-    "Process explicit jobs sequentially. Use regular local files without links, existing directories and distinct new EPUB paths on a filesystem with hard link support.",
+    "Up to 100 MB and 800 pages per PDF. CLI and MCP require extractable text. Missing body text on image or uncertain pages fails the job with page numbers. Check OCR results against the source. The browser can preserve scanned pages as fixed images.",
+    "Process explicit jobs sequentially. Use regular local files without links, private stable POSIX directories with hard links and distinct new EPUB paths. No traversal, shared directories or concurrent path changes.",
     "Layout, headings, reading order and code are inferred. No equation OCR.",
     "Conversion runs locally without a key, upload, network service, directory search or overwrite. Keep paths and reports private."
   ]

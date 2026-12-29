@@ -26,6 +26,7 @@ test('public pages have canonical metadata and matching converter controls', asy
     assert.equal(pageIds.length, new Set(pageIds).size);
     if (name === 'index' || name === 'zh') {
       assert.equal(schema['@type'], 'SoftwareApplication');
+      assert.equal(schema.softwareVersion, JSON.parse(await read('package.json')).version);
       assert.ok(html.includes('hreflang="zh-CN"'));
       for (const id of ids) assert.ok(pageIds.includes(id), filename + ' missing ' + id);
       assert.ok(html.includes('100 MB') && html.includes('800'));
@@ -106,4 +107,34 @@ test('agent discovery and guide examples agree with the installed tools', async 
     assert.deepEqual(examples.map(match => JSON.parse(match[1])),
       [cli.manifest, mcp.config, mcp.examples.convert_pdf_to_epub_batch], page);
   }
+});
+
+test('mixed PDF keeps both raster pages after removing two repeated footer lines', async () => {
+  const {mixedScan} = await import('./sample.mjs');
+  const pdf = await getDocument({data: await mixedScan(), verbosity: 0}).promise;
+  try {
+    const rendered = [];
+    const pages = await extractPdf(pdf, {
+      imageFallback: true,
+      renderPage: async page => {
+        rendered.push(page.pageNumber);
+        const viewport = page.getViewport({scale: 1});
+        const {canvas, context} = pdf.canvasFactory.create(viewport.width, viewport.height);
+        await page.render({canvasContext: context, viewport}).promise;
+        assert.equal(context.getImageData(150, 200, 1, 1).data[0], 0);
+        return canvas.toDataURL('image/jpeg', .85);
+      },
+    });
+    assert.deepEqual(pages.map(page => page.lines.length), [4, 2, 2]);
+    assert.deepEqual(rendered, [2, 3]);
+    const doc = compose(pages);
+    assert.deepEqual(doc.emptyPages, [2, 3]);
+    assert.deepEqual(doc.chapters.flatMap(c => c.blocks.filter(b => b.type === 'image').map(b => b.page)), [2, 3]);
+    const zip = await JSZip.loadAsync(await makeEpub(doc));
+    const chapter = await zip.file('EPUB/chapter-1.xhtml').async('string');
+    assert.match(chapter, /Introduction.*Original page 2.*Original page 3/s);
+    assert.doesNotMatch(chapter, /Annual report/);
+    assert.equal(zip.file(/\.jpg$/).length, 2);
+    assert.deepEqual(compose(pages, {stripHeaders: false}).emptyPages, []);
+  } finally { await pdf.destroy(); }
 });

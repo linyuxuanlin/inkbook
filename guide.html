@@ -41,7 +41,7 @@
           <dt>Reading order</dt><dd>Auto-detect evaluates each page. Use one column if aligned cells turn into separate lists. Use two columns for a consistent left-to-right paper. A wide caption crossing both columns may still move.</dd>
           <dt>Font size</dt><dd>Compact sets the base size to 90% and large to 115%. Your reader may override either. The Aa controls change only the on-screen preview.</dd>
           <dt>Repeated headers and footers</dt><dd>On documents of three pages or more, Inkbook looks for recurring lines near the edges. Turn this off if a repeated section label disappears.</dd>
-          <dt>Scanned pages</dt><dd>Image preservation adds a page image when fewer than two lines are extracted. On a mixed document, turning it off can leave a gap where a scan belonged.</dd>
+          <dt>Scanned pages</dt><dd>Image preservation adds a page image when fewer than two lines remain after discounting repeated headers and footers. On a mixed document, turning it off can leave a gap where a scan belonged.</dd>
         </dl>
       </section>
       <section id="transfer">
@@ -53,15 +53,16 @@
         <h2>Scans and offline OCR</h2>
         <p>If you can select only a rectangle around the page, try optical character recognition first. Install OCRmyPDF separately with the Tesseract language data for your document. For English, run this command locally.</p>
         <pre><code>ocrmypdf --skip-text -l eng scan.pdf searchable.pdf</code></pre>
-        <p>Choose <code>searchable.pdf</code> in Inkbook. For Simplified or Traditional Chinese, use <code>chi_sim</code> or <code>chi_tra</code> with the corresponding language pack. Check names, digits and symbols against the scan before relying on the text.</p>
+        <p>The <code>--skip-text</code> option can skip a scan with a text footer. Verify that the body text is selectable before choosing <code>searchable.pdf</code> in Inkbook. For Simplified or Traditional Chinese, use <code>chi_sim</code> or <code>chi_tra</code> with the corresponding language pack. Check names, digits and symbols against the scan before relying on the text.</p>
       </section>
       <section id="cli">
         <h2>Command line</h2>
         <p>Use Node.js 22.13 or newer. In a POSIX shell, run these commands from the root of the <a href="https://github.com/linyuxuanlin/inkbook">source checkout</a>. Keep the installed folder in place. The last line puts both commands on this shell’s search path.</p>
         <pre><code>npm pack
-npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.0.tgz
+npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz
 export PATH="$PWD/inkbook-tools/node_modules/.bin:$PATH"</code></pre>
-        <p>Choose an authorized local PDF of up to 100 MB and 800 pages. CLI and MCP require readable text. A scan with no text fails. In a mixed document, pages without text get placeholders and warnings. Use <a href="#ocr">offline OCR</a> first or keep fixed page images in the browser.</p>
+        <p>Choose an authorized local PDF of up to 100 MB and 800 pages. CLI and MCP require readable text. After repeated margins are removed, pages without body text that contain images or cannot be confirmed blank fail the job with page numbers. Empty pages in mixed books get placeholders and warnings. Check <a href="#ocr">offline OCR</a> results or keep fixed page images in the browser.</p>
+        <p>Use private, stable POSIX directories with hard link support. Avoid shared folders and concurrent changes to paths or files. Directory and file checks cannot make cleanup atomic against tampering. Relative paths may start with <code>./</code>. Avoid links, repeated separators, internal dot components and parent traversal.</p>
         <pre><code>inkbook paper.pdf paper.epub --lang en --columns auto</code></pre>
         <p>Use a new output name. Add <code>--title "Field Notes"</code> to set the title. Column modes are <code>auto</code>, <code>one</code> and <code>two</code>. Check the JSON report for the output path, page and chapter counts, text length and warnings.</p>
       </section>

@@ -9,7 +9,8 @@ import {tmpdir} from 'node:os';
 import {PDFDocument} from 'pdf-lib';
 import JSZip from 'jszip';
 import {XMLValidator} from 'fast-xml-parser';
-import {sample} from './sample.mjs';
+import pkg from '../package.json' with {type: 'json'};
+import {sample, mixedScan} from './sample.mjs';
 
 const installed = process.env.INKBOOK_PACK_BIN;
 const cli = installed ? 'inkbook' : path.resolve('bin/inkbook.mjs');
@@ -161,6 +162,7 @@ test('MCP initializes, lists strict schemas, runs mixed jobs, and supports a sep
   ]);
   assert.deepEqual(responses.map(r => r.id), [1, 2, 3, 4]);
   assert.equal(responses[0].result.protocolVersion, '2025-06-18');
+  assert.equal(responses[0].result.serverInfo.version, pkg.version);
   const {tools} = responses[1].result;
   assert.deepEqual(tools.map(t => t.name), [singleTool, batchTool]);
   assert.equal(tools[1].inputSchema.additionalProperties, false);
@@ -222,4 +224,115 @@ test('concurrent CLI processes publish one complete file exclusively', async () 
   assert.deepEqual(results.map(r => r.status).sort(), ['fulfilled', 'rejected']);
   assert.match(results.find(r => r.reason).reason.stderr, /exists/);
   assert.equal(JSON.parse(results.find(r => r.value).value.stdout).outputSha256, sha(await fs.readFile(args[1])));
+});
+
+test('original manifest and job paths reject erased components before any job runs', async () => {
+  const good = job('./paper 书.pdf', './never.epub');
+  await fs.symlink(file('paper 书.pdf'), file('file-link'));
+  await fs.writeFile(file('paths.json'), JSON.stringify({jobs: [good]}));
+  for (const prefix of ['file-link/../', 'paper 书.pdf/../', 'missing/../', './/', '././']) {
+    const invalid = JSON.parse(run(cli, ['batch', 'files/' + prefix + 'paths.json'], 2));
+    assert.equal(invalid.error.code, 'INVALID_PATH');
+    for (const bad of [job(prefix + 'paper 书.pdf', 'other.epub'), job('paper 书.pdf', prefix + 'other.epub')]) {
+      const report = await batch({jobs: [good, bad]}, 2);
+      assert.equal(report.error.code, 'INVALID_PATH');
+    }
+  }
+  await missing('never.epub');
+  await missing('other.epub');
+  assert.equal(JSON.parse(run(cli, ['./files/paper 书.pdf', './files/plain.epub'])).pages, 2);
+  assert.equal((await batch({jobs: [job('./paper 书.pdf', './relative.epub')]}, 0)).succeeded, 1);
+});
+
+test('MCP validates metadata before dispatch and ignores tool notifications', async () => {
+  const args = absolute(job('paper 书.pdf', 'meta.epub'));
+  const invalid = [false, null, [], 0, 'bad'].map((_meta, i) =>
+    rpc(i, 'tools/call', {name: singleTool, arguments: args, _meta}));
+  invalid.push(rpc(5, 'tools/call', {name: batchTool, arguments: {jobs: [args]}, _meta: false}));
+  const replies = mcp([...invalid, call(undefined, args, singleTool), call(undefined, {jobs: [args]}),
+    rpc(6, 'tools/call', {name: singleTool, arguments: {...args, output: file('valid-meta.epub')}, _meta: {}})]);
+  assert.equal(replies.length, invalid.length + 1);
+  assert.equal(replies.pop().result.isError, false);
+  for (const reply of replies) assert.equal(reply.error.code, -32602);
+  await missing('meta.epub');
+});
+
+test('CLI and MCP fail mixed scans with page numbers, retaining genuine blank pages', async () => {
+  await fs.writeFile(file('mixed.pdf'), await mixedScan());
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText('Readable text', {x: 80, y: 500});
+  pdf.addPage();
+  await fs.writeFile(file('blank.pdf'), await pdf.save());
+  pdf.addPage().drawRectangle({x: 20, y: 80, width: 50, height: 80});
+  await fs.writeFile(file('vector.pdf'), await pdf.save());
+  const scan = job('mixed.pdf', 'mixed.epub');
+  const {results} = await batch({jobs: [scan, job('blank.pdf', 'blank.epub'), job('vector.pdf', 'vector.epub')]}, 1);
+  assert.equal(results[0].error.code, 'NO_TEXT');
+  assert.match(results[0].error.message, /Image pages without extracted body text: 2, 3\./);
+  assert.equal(results[1].status, 'success');
+  assert.match(results[1].warnings.join(' '), /Page 2 contains no extracted body text/);
+  assert.match(results[2].error.message, /Pages without extracted body text that may contain graphics: 3\./);
+  const [reply] = mcp([call(1, absolute(scan), singleTool)]);
+  assert.equal(reply.result.isError, true);
+  assert.deepEqual(reply.result.structuredContent.error, results[0].error);
+  await missing('mixed.epub');
+  await missing('vector.epub');
+});
+
+test('publisher rejects parent and file substitutions and cleans only its own entries', async t => {
+  for (const step of ['preflight', 'open', 'link', 'unlink', 'temp', 'target']) {
+    await t.test(step, async () => {
+      const dest = file('race-' + step);
+      const old = dest + '.original';
+      const other = dest + '.replacement';
+      await fs.mkdir(dest);
+      await fs.mkdir(other);
+      const preload = new URL('./publish-race.mjs', import.meta.url).href;
+      const result = spawnSync(cli, [file('paper 书.pdf'), path.join(dest, 'book.epub')], {
+        ...options, env: {...env, NODE_OPTIONS: '--import=' + preload, RACE_DIR: dest, RACE_STEP: step},
+      });
+      assert.ifError(result.error);
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(result.stderr, /stable local files/);
+      if (step !== 'temp' && step !== 'target') assert.deepEqual(await fs.readdir(old), []);
+      const entries = await fs.readdir(dest);
+      if (step === 'preflight') return assert.deepEqual(entries, []);
+      assert.equal(entries.length, 1);
+      if (step === 'target') assert.equal(entries[0], 'book.epub');
+      else assert.match(entries[0], /^\.inkbook-.*\.tmp$/);
+      assert.equal(await fs.readFile(path.join(dest, entries[0]), 'utf8'), 'unrelated');
+    });
+  }
+});
+
+test('invalid spellings never reach filesystem inspection or open', async t => {
+  const local = installed ? path.resolve(installed, '../inkbook-reflow/bin/local.mjs') : path.resolve('bin/local.mjs');
+  const {convertLocal, convertManifest} = await import(local);
+  const inspect = t.mock.method(fs, 'lstat', () => assert.fail('unexpected path inspection'));
+  const open = t.mock.method(fs, 'open', () => assert.fail('unexpected file open'));
+  const invalid = {code: 'INVALID_PATH'};
+  await assert.rejects(convertManifest('node_modules/.bin/vite/../../../package.json'), invalid);
+  await assert.rejects(convertLocal(job('files/missing/../paper.pdf', 'book.epub')), invalid);
+  await assert.rejects(convertLocal(job('paper.pdf', 'files/./book.epub')), invalid);
+  await assert.rejects(convertLocal(job(file('paper 书.pdf'), dir + '//book.epub'), {absolute: true}), invalid);
+  assert.equal(inspect.mock.callCount(), 0);
+  assert.equal(open.mock.callCount(), 0);
+});
+
+test('macOS accepts only the trusted system temp alias', {skip: process.platform !== 'darwin'}, async () => {
+  const temp = await fs.mkdtemp('/tmp/inkbook-alias-');
+  try {
+    const input = temp + '/input.pdf';
+    const output = temp + '/book.epub';
+    await fs.copyFile(file('paper 书.pdf'), input);
+    await fs.writeFile(temp + '/jobs.json', JSON.stringify({jobs: [job('./input.pdf', './book.epub')]}));
+    const report = JSON.parse(run(cli, ['batch', temp + '/jobs.json']));
+    assert.equal(report.results[0].output, output);
+    assert.equal(sha(await fs.readFile(output)), report.results[0].outputSha256);
+    await fs.symlink(temp, temp + '/tmp');
+    assert.equal(JSON.parse(run(cli, ['batch', temp + '/tmp/jobs.json'], 2)).error.code, 'UNSAFE_PATH');
+    assert.equal(JSON.parse(run(cli, ['batch', temp + '/tmp/../jobs.json'], 2)).error.code, 'INVALID_PATH');
+  } finally {
+    await fs.rm(temp, {recursive: true, force: true});
+  }
 });

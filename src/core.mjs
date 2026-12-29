@@ -11,15 +11,38 @@ export function pageLines(items,width,height,{columns='auto'}={}){
  function group(a){let rows=[];for(const w of a.sort((a,b)=>a.y-b.y||a.x-b.x)){let r=rows.findLast(r=>Math.abs(r.y-w.y)<Math.max(2,normal*.32));if(!r)rows.push(r={y:w.y,words:[]});r.words.push(w)}return rows.map(r=>{let s='',last=null,gaps=0;let sorted=r.words.sort((a,b)=>a.x-b.x);for(const w of sorted){if(last){const gap=w.x-last.x-last.w; if(gap>normal*2.4){s+='\t';gaps++}else if(gap>normal*.18&&!s.endsWith(' ')&&!w.s.startsWith(' '))s+=' '}s+=w.s;last=w}return {text:s.trim(),y:r.y,x:sorted[0].x,size:median(sorted.map(w=>w.size)),mono:sorted.some(w=>/mono|courier|code/i.test(w.font)),gaps,normal}})}
  if(!two)return {lines:group(words),two:false,normal}; const spanning=words.filter(w=>!left.includes(w)&&!right.includes(w));let top=spanning.filter(w=>w.y<height*.3),rest=spanning.filter(w=>!top.includes(w));return {lines:[...group(top),...group(left),...group(right),...group(rest)],two:true,normal};
 }
+// Fallback and composition must agree about which lines survive margin removal.
+function bodyLines(pages, stripHeaders = true) {
+  if (!stripHeaders || pages.length < 3) return pages.map(p => p.lines);
+  const margin = (page, line) => line.y < page.height * .08 || line.y > page.height * .92;
+  const counts = new Map();
+  for (const page of pages) {
+    const keys = new Set(page.lines.filter(line => margin(page, line)).map(line => norm(line.text)));
+    for (const key of keys) counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const threshold = Math.ceil(pages.length * .6);
+  return pages.map(page => page.lines.filter(line =>
+    !margin(page, line) || counts.get(norm(line.text)) < threshold));
+}
+
 export function compose(pages,{stripHeaders=true,title='Untitled',language='en'}={}){
- let counts=new Map();for(const p of pages)for(const l of p.lines){if(l.y<p.height*.08||l.y>p.height*.92){let k=norm(l.text);counts.set(k,(counts.get(k)||0)+1)}}
+ const content = bodyLines(pages, stripHeaders);
+ const emptyPages = [];
  let chapters=[],current=null,body=[],warn=[],textChars=0;
  const close=()=>{if(current){current.blocks=body;chapters.push(current)}body=[]};
  function chapter(name){close();current={name,blocks:[]}}
  chapter(title);
  let para=[],code=[],table=[],codeX=0;function flush(){if(para.length){body.push({type:'p',text:para.join(' ').replace(/([a-z])- ([a-z])/g,'$1$2')});para=[]}if(code.length){body.push({type:'code',text:code.join('\n')});code=[]}if(table.length){body.push({type:'table',rows:table});table=[]}}
- for(let i=0;i<pages.length;i++){const p=pages[i];if(p.two)warn.push('Two-column reading order inferred on page '+(i+1)+'. Verify it.');if(p.lines.length===0){flush();body.push(p.image?{type:'image',data:p.image,page:i+1}:{type:'p',text:'[Page '+(i+1)+' contains no extracted text. OCR or image fallback required.]'});warn.push('Page '+(i+1)+' contains no text layer.');continue}
- let prev=null;for(const l of p.lines){if(!l.text)continue; if(stripHeaders&&pages.length>=3&&(l.y<p.height*.08||l.y>p.height*.92)&&(counts.get(norm(l.text))||0)>=Math.ceil(pages.length*.6))continue;textChars+=l.text.length;
+ for(let i=0;i<pages.length;i++){const p=pages[i];if(p.two)warn.push('Two-column reading order inferred on page '+(i+1)+'. Verify it.');
+ if (!content[i].length) {
+   flush();
+   emptyPages.push(i + 1);
+   body.push(p.image ? {type:'image',data:p.image,page:i+1}
+     : {type:'p',text:'[Page '+(i+1)+' contains no extracted body text.]'});
+   warn.push('Page '+(i+1)+' contains no extracted body text.');
+   continue;
+ }
+ let prev=null;for(const l of content[i]){if(!l.text)continue;textChars+=l.text.length;
  const heading=l.text.length<130&&(l.size>l.normal*1.35||/^(?:Chapter|Section|第.{1,10}[章节篇])\s*\S/i.test(l.text));if(heading){flush();if(body.length&&l.size>l.normal*1.5)chapter(l.text);else body.push({type:'h',text:l.text});prev=null;continue}
  const isCode=l.mono||/^(?:\s*(?:def |function |class |import |const |let |var |#include|return |if\s*\(|for\s*\(|public |private |printf\(|\{|\}))/u.test(l.text);
  if(isCode){if(para.length||table.length)flush();if(!code.length)codeX=l.x;code.push(' '.repeat(Math.min(20,Math.max(0,Math.round((l.x-codeX)/(l.normal*.6)))) )+l.text);continue}
@@ -29,13 +52,35 @@ export function compose(pages,{stripHeaders=true,title='Untitled',language='en'}
  para.push(l.text);prev=l;
  }flush();if(p.image){body.push({type:'image',data:p.image,page:i+1});warn.push('Original page image included for reference on page '+(i+1)+'.')}
  }
- close();return {title,language,chapters:chapters.filter(c=>c.blocks.length),warnings:[...new Set(warn)],textChars,pageCount:pages.length};
+ close();return {title,language,chapters:chapters.filter(c=>c.blocks.length),warnings:[...new Set(warn)],textChars,emptyPages,pageCount:pages.length};
 }
 export async function extractPdf(pdf,{columns='auto',imageFallback=false,renderPage,progress=()=>{},signal}={}){
- let pages=[]; if(pdf.numPages>MAX_PAGES)throw Error('Maximum 800 pages per conversion. Split larger files first.');
- for(let i=1;i<=pdf.numPages;i++){if(signal?.aborted)throw Error('Conversion cancelled.');let page=await pdf.getPage(i), vp=page.getViewport({scale:1}),tc=await page.getTextContent(),r=pageLines(tc.items.map(t=>({...t,fontFamily:tc.styles[t.fontName]?.fontFamily})),vp.width,vp.height,{columns});let image;
- if(imageFallback&&renderPage&&(r.lines.length<2))image=await renderPage(page); pages.push({...r,height:vp.height,image});progress(i,pdf.numPages);page.cleanup()}
- return pages;
+  const pages = [];
+  if (pdf.numPages > MAX_PAGES) throw Error('Maximum 800 pages per conversion. Split larger files first.');
+  for (let i = 1; i <= pdf.numPages; i++) {
+    if (signal?.aborted) throw Error('Conversion cancelled.');
+    const page = await pdf.getPage(i);
+    try {
+      const {width, height} = page.getViewport({scale: 1});
+      const {items, styles} = await page.getTextContent();
+      const words = items.map(t => ({...t, fontFamily: styles[t.fontName]?.fontFamily}));
+      pages.push({...pageLines(words, width, height, {columns}), height});
+      progress(i, pdf.numPages);
+    } finally {
+      page.cleanup();
+    }
+  }
+  if (imageFallback && renderPage) {
+    const content = bodyLines(pages);
+    for (const [index, lines] of content.entries()) {
+      if (signal?.aborted) throw Error('Conversion cancelled.');
+      if (lines.length >= 2) continue;
+      const page = await pdf.getPage(index + 1);
+      try { pages[index].image = await renderPage(page); }
+      finally { page.cleanup(); }
+    }
+  }
+  return pages;
 }
 export async function makeEpub(doc,{author='',fontSize=1,theme='paper'}={}){
  if(!doc.chapters.length)throw Error('No readable content found.');

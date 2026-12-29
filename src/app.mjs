@@ -197,7 +197,7 @@ function warningText(warning) {
   const page = warning.match(/\d+/)?.[0];
   if (warning.startsWith('Two-column')) return `第 ${page} 页按双栏排列，请核对阅读顺序。`;
   if (warning.startsWith('Original page')) return `第 ${page} 页另附原页图片，供对照。`;
-  if (warning.includes('no text layer')) return `第 ${page} 页没有可提取的文字。`;
+  if (warning.includes('no extracted body text')) return `第 ${page} 页没有提取到正文。`;
   return warning;
 }
 
@@ -219,10 +219,10 @@ function showResult(doc, bytes) {
     `${pages} 页 · ${count} 节 · ${chars} 字符 · ${kb} KB`
   );
   const notes = doc.warnings.map(warningText);
-  if (doc.warnings.some(w => w.includes('no text layer'))) {
+  if (doc.emptyPages.length) {
     notes.push($('fallback').checked
-      ? t('Scanned pages are images. Their text cannot resize.', '扫描页以图片保留，无法调整文字大小。')
-      : t('Scanned pages were omitted. Enable image preservation or run OCR first.', '扫描页未保留，请开启图片保留选项或先做文字识别。'));
+      ? t('Pages without body text are fixed images.', '未提取到正文的页面以图片保留。')
+      : t('Pages without body text have placeholders. Enable image preservation to keep the originals.', '未提取到正文的页面仅有占位提示。请开启图片保留选项以保留原页。'));
   }
   $('report-title').textContent = notes.length
     ? t(`Review notes (${notes.length})`, `需要核对（${notes.length}）`)

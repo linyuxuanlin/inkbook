@@ -4,7 +4,7 @@ import {convertLocal, convertBatch} from './local.mjs';
 import {jobSchema, batchSchema, isObject, publicError, MAX_JOBS} from './jobs.mjs';
 import pkg from '../package.json' with {type: 'json'};
 
-const limits = 'Authorized absolute local paths only. Text PDFs up to 100 MB and 800 pages each. Run offline OCR for scans. No upload or overwrite.';
+const limits = 'Authorized absolute local paths only. Use private, stable POSIX directories without traversal or links. Text PDFs up to 100 MB and 800 pages each. Missing body text on nonblank or uncertain pages fails the job. No upload or overwrite.';
 const tools = [
   {
     name: 'convert_pdf_to_epub',
@@ -37,6 +37,7 @@ async function dispatch(message) {
   if (method === 'tools/list') return {result: {tools}};
   if (method !== 'tools/call') return fail(-32601, 'Method not found');
   if (!tools.some(tool => tool.name === params?.name) ||
+      (Object.hasOwn(params, '_meta') && !isObject(params._meta)) ||
       Object.keys(params).some(key => !['name', 'arguments', '_meta'].includes(key))) {
     return fail(-32602, 'Invalid tool name or parameters');
   }

@@ -7,3 +7,22 @@ export async function sample(){
  p=d.addPage([595,842]);line('Chapter 2: Two Columns',45,780,25,bold);for(let i=0;i<13;i++){line('Left column sentence '+(i+1)+'.',45,740-i*22);line('Right column sentence '+(i+1)+'.',330,740-i*22)}d.setTitle('Inkbook synthetic example');return d.save();
 }
 if(import.meta.url===new URL('file://'+process.argv[1]).href)await fs.writeFile('public/sample.pdf',await sample());
+
+// Two independent footer lines defeat a raw line-count fallback. Only the
+// introduction has body text. The other pages contain embedded raster data.
+export async function mixedScan() {
+  const pdf = await PDFDocument.create();
+  const image = await pdf.embedPng('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+  for (let number = 1; number <= 3; number++) {
+    const page = pdf.addPage([300, 400]);
+    if (number === 1) {
+      page.drawText('Introduction', {x: 20, y: 300, size: 16});
+      page.drawText('This page has readable text.', {x: 20, y: 250, size: 12});
+    } else {
+      page.drawImage(image, {x: 20, y: 40, width: 260, height: 310});
+    }
+    page.drawText('Annual report', {x: 10, y: 20, size: 8});
+    page.drawText('Page ' + number, {x: 10, y: 8, size: 8});
+  }
+  return pdf.save();
+}

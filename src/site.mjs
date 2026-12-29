@@ -1,4 +1,5 @@
 // Shared markup is rendered into each HTML file at build time, including localized text.
+import pkg from '../package.json' with {type: 'json'};
 import { converter } from './workspace.mjs';
 
 const root = 'https://inkbook.wiki-power.com';
@@ -28,7 +29,7 @@ export function renderPage(html, { filename }) {
     ...(home ? {
       applicationCategory: 'UtilitiesApplication', operatingSystem: 'Web browser',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      isAccessibleForFree: true, softwareVersion: '0.1.0', license: source + '/blob/main/LICENSE',
+      isAccessibleForFree: true, softwareVersion: pkg.version, license: source + '/blob/main/LICENSE',
     } : { headline: title, about: { '@type': 'SoftwareApplication', name: 'Inkbook', url: root + '/' } }),
   };
   const head = `<title>${title}</title>

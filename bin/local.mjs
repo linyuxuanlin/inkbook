@@ -1,28 +1,14 @@
 import fs, {constants} from 'node:fs/promises';
 import path from 'node:path';
-import {createHash, randomUUID} from 'node:crypto';
+import {createHash} from 'node:crypto';
+import {fork} from 'node:child_process';
+import {checkParents, identity, resolveFile, unsafe} from './paths.mjs';
 import {Worker} from 'node:worker_threads';
 import {MAX_PDF_BYTES} from '../src/core.mjs';
 import {LocalError, publicError, validateJob, validateBatch, validatePath, MAX_MANIFEST} from './jobs.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const existing = () => new LocalError('OUTPUT_EXISTS', 'Output exists. Choose a new .epub path.');
-const unsafe = () => new LocalError('UNSAFE_PATH', 'Use regular local files and directories without links.');
-
-// macOS exposes its temporary directories through these system aliases.
-function resolveFile(base, file) {
-  const resolved = path.resolve(base, file);
-  return process.platform === 'darwin' ? resolved.replace(/^\/(tmp|var)\//, '/private/$1/') : resolved;
-}
-
-async function checkParents(file) {
-  const root = path.parse(file).root;
-  let dir = root;
-  for (const name of path.dirname(file).slice(root.length).split(path.sep)) {
-    dir = path.join(dir, name);
-    if (!(await fs.lstat(dir)).isDirectory()) throw unsafe();
-  }
-}
 
 async function readLocal(file, manifest = false) {
   const max = manifest ? MAX_MANIFEST : MAX_PDF_BYTES;
@@ -63,44 +49,39 @@ async function readLocal(file, manifest = false) {
 }
 
 async function checkOutput(file) {
-  try { await checkParents(file); }
+  if (process.platform === 'win32')
+    throw new LocalError('OUTPUT_DIRECTORY', 'Local publication requires a POSIX working directory.');
+  let parent;
+  try { parent = await checkParents(file); }
   catch (error) {
     if (error instanceof LocalError) throw error;
     throw new LocalError('OUTPUT_DIRECTORY', 'Choose an existing, accessible output directory.');
   }
   try { await fs.lstat(file); }
   catch (error) {
-    if (error.code === 'ENOENT') return;
+    if (error.code === 'ENOENT') return parent;
     throw new LocalError('OUTPUT_ACCESS', 'Cannot check the output location.');
   }
   throw existing();
 }
 
-async function publish(file, bytes, warnings) {
-  const temp = path.join(path.dirname(file), '.inkbook-' + randomUUID() + '.tmp');
-  let created = false;
-  try {
-    await checkParents(file);
-    const handle = await fs.open(temp, 'wx', 0o600);
-    created = true;
-    try {
-      await handle.writeFile(bytes);
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-    // A same-directory hard link publishes complete bytes only if the name is free.
-    await fs.link(temp, file);
-  } catch (error) {
-    if (error.code === 'EEXIST') throw existing();
-    if (error instanceof LocalError) throw error;
-    throw new LocalError('OUTPUT_WRITE', 'Cannot save EPUB. Check permissions, space and hard link support.');
-  } finally {
-    if (created) {
-      try { await fs.unlink(temp); }
-      catch { warnings.push('Could not remove the temporary file in the output directory.'); }
-    }
-  }
+// A separate POSIX cwd anchors *all* publication operations to one directory.
+// The publisher verifies that cwd matches the directory held since preflight.
+function publish(file, parent, bytes) {
+  return new Promise((resolve, reject) => {
+    const failed = () => reject(new LocalError('OUTPUT_WRITE', 'Cannot save EPUB. Check the output directory and permissions.'));
+    const child = fork(new URL('./publish.mjs', import.meta.url), [], {
+      cwd: path.dirname(file), execArgv: [], serialization: 'advanced', stdio: 'ignore',
+    });
+    child.once('error', failed);
+    child.once('exit', failed);
+    child.once('message', result => {
+      if (result.error) reject(new LocalError(result.error.code, result.error.message));
+      else if (result.ok === true) resolve();
+      else failed();
+    });
+    child.send({file, parent, bytes}, error => { if (error) failed(); });
+  });
 }
 
 async function convert(data, {title, lang, columns, input}) {
@@ -129,17 +110,24 @@ async function convert(data, {title, lang, columns, input}) {
 }
 
 async function runJob(job, base) {
-  const input = resolveFile(base, job.input);
-  const output = resolveFile(base, job.output);
-  await checkOutput(output);
-  const data = await readLocal(input);
-  if (!Buffer.from(data.buffer, 0, Math.min(data.length, 1024)).includes('%PDF-'))
-    throw new LocalError('INVALID_PDF', 'Missing PDF header. Check the input file.');
-  const inputSha256 = hash(data);
-  const {bytes, ...stats} = await convert(data, job);
-  const outputSha256 = hash(bytes);
-  await publish(output, bytes, stats.warnings);
-  return {output: path.resolve(base, job.output), ...stats, inputSha256, outputSha256};
+  const input = await resolveFile(base, job.input);
+  const output = await resolveFile(base, job.output);
+  const parent = await checkOutput(output);
+  const directory = await fs.open(path.dirname(output), constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW)
+    .catch(() => { throw unsafe(); });
+  try {
+    if (identity(await directory.stat({bigint: true})) !== parent) throw unsafe();
+    const data = await readLocal(input);
+    if (!Buffer.from(data.buffer, 0, Math.min(data.length, 1024)).includes('%PDF-'))
+      throw new LocalError('INVALID_PDF', 'Missing PDF header. Check the input file.');
+    const inputSha256 = hash(data);
+    const {bytes, ...stats} = await convert(data, job);
+    const outputSha256 = hash(bytes);
+    await publish(output, parent, bytes);
+    return {output: path.resolve(base, job.output), ...stats, inputSha256, outputSha256};
+  } finally {
+    await directory.close();
+  }
 }
 
 export async function convertLocal(job, {absolute = false} = {}) {
@@ -149,7 +137,8 @@ export async function convertLocal(job, {absolute = false} = {}) {
 
 export async function convertBatch(batch, {absolute = false, base = process.cwd()} = {}) {
   validateBatch(batch, absolute);
-  const targets = batch.jobs.map(job => resolveFile(base, job.output).normalize('NFC').toLowerCase());
+  const targets = await Promise.all(batch.jobs.map(async job =>
+    (await resolveFile(base, job.output)).normalize('NFC').toLowerCase()));
   const seen = new Set();
   const duplicates = new Set();
   for (const target of targets) {
@@ -176,7 +165,7 @@ export async function convertBatch(batch, {absolute = false, base = process.cwd(
 export async function convertManifest(file) {
   validatePath(file, '.json');
   const manifest = path.resolve(file);
-  const data = await readLocal(resolveFile(process.cwd(), file), true);
+  const data = await readLocal(await resolveFile(process.cwd(), file), true);
   let batch;
   try { batch = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(data)); }
   catch { throw new LocalError('INVALID_JSON', 'Expected a UTF-8 JSON manifest.'); }

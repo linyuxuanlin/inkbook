@@ -40,7 +40,12 @@ const clean = (s, max) => typeof s === 'string' && s.length <= max && s.trim().l
 
 export function validatePath(value, extension, absolute = false) {
   const windows = process.platform === 'win32';
-  if (!clean(value, file.maxLength) || path.extname(value).toLowerCase() !== extension ||
+  // Inspect the original spelling before resolve() can erase components.
+  // Allow one leading ./ on relative paths, including manifest entries.
+  const parts = typeof value === 'string' ? value.split(/[/\\]/) : [];
+  if (parts[0] === '.' || parts[0] === '' || (windows && /^[a-z]:$/i.test(parts[0]))) parts.shift();
+  if (parts.some(part => !part || part === '.' || part === '..') ||
+      !clean(value, file.maxLength) || path.extname(value).toLowerCase() !== extension ||
       /^[/\\]{2}|[/\\]$|^~[/\\]|[*?]/.test(value) ||
       (windows ? !/^(?:[A-Za-z]:[/\\])?[^:]+$/.test(value) || /^[/\\]/.test(value)
         : /\\|^[a-z][a-z0-9+.-]*:/i.test(value)) ||

@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import JSZip from 'jszip';
+import { renderPage } from '../src/site.mjs';
+import { extractPdf, compose, makeEpub } from '../src/core.mjs';
+
+const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+const origin = 'https://inkbook.wiki-power.com';
+
+test('public pages have canonical metadata and matching converter controls', async () => {
+  const sitemap = await read('public/sitemap.xml');
+  const app = await read('src/app.mjs');
+  const ids = [...app.matchAll(/\$\('([\w-]+)'\)/g)].map(m => m[1]);
+  for (const name of ['index', 'zh', 'guide', 'quality']) {
+    const filename = name + '.html';
+    const html = renderPage(await read(filename), { filename });
+    const url = origin + '/' + (name === 'index' ? '' : name);
+    assert.ok(html.includes(`rel="canonical" href="${url}"`));
+    assert.ok(sitemap.includes(`<loc>${url}</loc>`));
+    assert.equal(html.match(/<h1\b/g)?.length, 1);
+    const schema = JSON.parse(html.match(/application\/ld\+json">(.+?)<\/script>/)[1]);
+    assert.equal(schema.url, url);
+    const pageIds = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+    assert.equal(pageIds.length, new Set(pageIds).size);
+    if (name === 'index' || name === 'zh') {
+      assert.equal(schema['@type'], 'SoftwareApplication');
+      assert.ok(html.includes('hreflang="zh-CN"'));
+      for (const id of ids) assert.ok(pageIds.includes(id), filename + ' missing ' + id);
+      assert.ok(html.includes('100 MB') && html.includes('800'));
+    }
+  }
+});
+
+test('the downloadable sample reflows into two navigable sections with code and table', async () => {
+  const data = new Uint8Array(await readFile(new URL('../public/sample.pdf', import.meta.url)));
+  const pdf = await getDocument({ data, verbosity: 0 }).promise;
+  try {
+    const doc = compose(await extractPdf(pdf), { title: 'Inkbook sample' });
+    assert.equal(doc.chapters.length, 2);
+    assert.ok(doc.warnings.some(warning => warning.includes('Two-column')));
+    const zip = await JSZip.loadAsync(await makeEpub(doc, { fontSize: 1.15 }));
+    assert.equal(await zip.file('mimetype').async('string'), 'application/epub+zip');
+    const first = await zip.file('EPUB/chapter-1.xhtml').async('string');
+    assert.match(first, /<pre><code>.*return result;/s);
+    assert.match(first, /<td>Sample rate<\/td><td>12<\/td><td>MHz<\/td>/);
+    assert.match(await zip.file('EPUB/nav.xhtml').async('string'), /chapter-2.xhtml/);
+    assert.match(await zip.file('EPUB/style.css').async('string'), /1.15em/);
+  } finally {
+    await pdf.destroy();
+  }
+});
+
+test('image-only PDF uses the optional page renderer and packages the image', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const input = await PDFDocument.create();
+  input.addPage([240, 320]).drawRectangle({ x: 10, y: 10, width: 120, height: 160 });
+  const pdf = await getDocument({ data: await input.save(), verbosity: 0 }).promise;
+  try {
+    const [page] = await extractPdf(pdf);
+    assert.equal(page.image, undefined);
+    // The browser supplies the JPEG. Use a sentinel here to test the handoff to ZIP.
+    const pages = await extractPdf(pdf, {
+      imageFallback: true,
+      renderPage: async () => 'data:image/jpeg;base64,/9j/2Q==',
+    });
+    const doc = compose(pages);
+    assert.equal(doc.textChars, 0);
+    assert.equal(doc.chapters[0].blocks[0].type, 'image');
+    const zip = await JSZip.loadAsync(await makeEpub(doc));
+    assert.equal(await zip.file('EPUB/page-1.jpg').async('base64'), '/9j/2Q==');
+    assert.match(await zip.file('EPUB/chapter-1.xhtml').async('string'), /src="page-1.jpg"/);
+  } finally {
+    await pdf.destroy();
+  }
+});
+
+test('oversized and cancelled conversions stop before extraction', async () => {
+  await assert.rejects(extractPdf({ numPages: 801 }), /800 pages/);
+  await assert.rejects(extractPdf({ numPages: 1 }, { signal: AbortSignal.abort() }), /cancelled/);
+});

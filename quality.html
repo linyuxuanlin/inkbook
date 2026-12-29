@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--head-->
+</head>
+<body>
+  <!--header-->
+  <main id="main" class="manual wrap">
+    <aside>
+      <div class="folio">Quality notes</div>
+      <nav aria-label="Quality notes contents">
+        <a href="#sample">Check the sample</a>
+        <a href="#review">What to inspect</a>
+        <a href="#tests">Automated tests</a>
+        <a href="#privacy">File privacy</a>
+        <a href="#issues">Report an issue</a>
+      </nav>
+      <a class="text-link" href="/">Open converter <svg class="icon" aria-hidden="true"><use href="/tools.svg#arrow"/></svg></a>
+    </aside>
+    <article>
+      <h1>Checking the reflow</h1>
+      <p class="intro">A PDF can place every word precisely and still leave the reading order ambiguous. Check the places where a reader’s eye would have to jump.</p>
+      <section id="sample">
+        <h2>Try the two-page sample</h2>
+        <p>Download the <a href="/sample.pdf" download>original test PDF</a> for comparison. In the <a href="/">converter</a>, choose <strong>Try technical sample</strong>, leave reading order on auto-detect and convert.</p>
+        <ol>
+          <li>In the first section, look for <code>return result;</code> in a code block. In the table, the sample rate should be 12 MHz and the resolution 8 bit.</li>
+          <li>Open <strong>Review notes</strong> and move to the second section. The last left-column sentence, numbered 13, should come before the first right-column sentence.</li>
+          <li>Open the downloaded EPUB in your reading app. Follow the second entry in the contents, then change the font size and check that the lines wrap.</li>
+        </ol>
+        <p>The test PDF is an original synthetic document. The illustrated example in the empty workspace demonstrates typesetting and is separate from this test.</p>
+      </section>
+      <section id="review">
+        <h2>What to inspect in your book</h2>
+        <dl>
+          <dt>Paragraphs and headings</dt><dd>Spacing and type size guide the grouping of lines. A large pull quote can become a chapter. A recurring title can disappear with the running headers. Check the chapter list and try disabling header removal.</dd>
+          <dt>Columns and tables</dt><dd>Look for a sentence that switches subjects halfway through. Try forcing column order. Large horizontal gaps can signal table cells, but merged cells and multi-line headings can shift values into the wrong column.</dd>
+          <dt>Code and mathematics</dt><dd>Monospace fonts and programming patterns help identify code. Recheck indentation before copying it. Extractable Unicode symbols can survive, but fractions, exponents and stacked equations may lose meaning.</dd>
+          <dt>Missing characters</dt><dd>Compare ligatures, accents and punctuation with the original. Unusual font encodings, rotated text and vertical writing can yield scrambled output even with no warning.</dd>
+          <dt>Figures and scans</dt><dd>Illustrations on ordinary text pages are omitted. The browser can preserve whole pages with little or no text as fixed images. For adjustable type, follow the <a href="/guide#ocr">offline OCR workflow</a> and check the recognized text.</dd>
+        </dl>
+      </section>
+      <section id="tests">
+        <h2>What the tests establish</h2>
+        <p>Run <code>npm test</code> after <code>npm ci</code> in a local checkout. The <a href="https://github.com/linyuxuanlin/inkbook/tree/main/tests">test suite</a> generates a PDF, extracts it with PDF.js and checks column order. It opens the EPUB archive and checks the first uncompressed mimetype entry, XML syntax, navigation, title escaping, code and table markup.</p>
+        <p>Separate checks run the CLI, exercise its overwrite protection and invoke the MCP tool. These checks cover specific examples. They cannot predict accuracy for your document or certify rendering on every device.</p>
+      </section>
+      <section id="privacy">
+        <h2>File privacy</h2>
+        <p>The web app loads static resources from this site. PDF extraction and EPUB packaging run in browser memory. There is no file upload endpoint, account system or customer analytics. The downloaded book stays wherever you save it. The local CLI and MCP server read and write files on your machine.</p>
+      </section>
+      <section id="issues">
+        <h2>Report a layout problem</h2>
+        <p>Include the browser or reader, the column setting, and the expected and actual reading order. Recreate the problem in a small document you can share. Keep confidential material out of reports and screenshots.</p>
+      </section>
+      <a class="text-link" href="https://github.com/linyuxuanlin/inkbook/issues">GitHub Issues <svg class="icon" aria-hidden="true"><use href="/tools.svg#external"/></svg></a>
+    </article>
+  </main>
+  <!--footer-->
+</body>
+</html>

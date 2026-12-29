@@ -1,9 +1,10 @@
 # Inkbook
 > A free, open-source, local-first PDF to reflowable EPUB 3 converter for small e-ink readers, focused on technical documents.
 - [Web converter](https://inkbook.wiki-power.com/): browser-only; PDFs are processed locally, not uploaded.
+- [简体中文转换器](https://inkbook.wiki-power.com/zh): 本地 PDF 转 EPUB 3，支持预览和下载。
 - [User and agent guide](https://inkbook.wiki-power.com/guide): supported inputs, setup, offline OCR, CLI and MCP.
 - [Quality and limitations](https://inkbook.wiki-power.com/quality): test methodology and known limitations.
 - [Source and license](https://github.com/linyuxuanlin/inkbook): MIT code, install from source.
 - [Machine-readable tool description](https://inkbook.wiki-power.com/ai-tool.json)
-Input: PDF with selectable text. Output: EPUB 3 with reflowable XHTML, navigation and simple technical formatting. Layout is inferred, not guaranteed. For scans, OCRmyPDF is a separate offline preprocessing step; the web converter can retain image-only pages as images. No remote file upload API is provided.
+Input: PDF with selectable text, up to 100 MB and 800 pages. Output: EPUB 3 with reflowable XHTML, navigation and simple technical formatting. Layout is inferred, not guaranteed. For scans, OCRmyPDF is a separate offline preprocessing step; the web converter can retain image-only pages as images. No remote file upload API is provided.
 Agents: for authorized local files, install source and run inkbook input.pdf output.epub --lang en; verify warnings and report. For MCP, start node bin/mcp.mjs locally. Never send private PDFs elsewhere or download protected books without authorization.

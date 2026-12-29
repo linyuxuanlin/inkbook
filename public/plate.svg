@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 124">
+  <defs>
+    <pattern id="etch" width="3" height="5" patternUnits="userSpaceOnUse" patternTransform="skewX(-31)">
+      <path d="M0 0v5m1.5-2v2" stroke="#36372e" stroke-width=".7"/>
+    </pattern>
+    <pattern id="mist" width="7" height="2.8" patternUnits="userSpaceOnUse">
+      <path d="M0 0h7" stroke="#25251d" stroke-width=".7"/>
+    </pattern>
+    <path id="pine" d="m0 0-1-9-8 3 6-7-5 1 6-7-4 1 5-8-5 3 5-8-3 1 3-6-2 1 3-13 3 13-2-1 4 8-4-2 5 9-5-3 5 8-3-1 5 8-5-2 6 8-8-4v8z"/>
+    <g id="copse" fill="#33342e">
+      <use href="#pine" transform="translate(0 2) scale(.6)"/><use href="#pine" x="9"/>
+      <use href="#pine" transform="translate(15 1) scale(.7)"/><use href="#pine" transform="translate(21 2) scale(.45)"/>
+      <use href="#pine" transform="translate(28 2) scale(.76)"/><use href="#pine" transform="translate(36 2) scale(.52)"/>
+    </g>
+  </defs>
+  <circle cx="304" cy="46" r="29" fill="url(#mist)" stroke="#807e71" stroke-width=".6"/>
+  <path d="M60 82 148 58l23 6 46-8 23 9 53-16 25-13 20 9 9-2 34 14 19-1 46 32z" fill="#deddd3"/>
+  <path d="m258 67 35-18 25-13 20 9 9-2 34 14 19-1 46 32z" fill="url(#etch)"/>
+  <path d="m8 87 52-27 11 3 27-17 11 3 22-14 18-5 7-6 10 2 16-13 18 18 8 2 28 19 18 3 30 17 24-4 44 16z" fill="#f7f6ef" stroke="#3c3c35" stroke-width="1"/>
+  <path d="m14 87 46-27 11 3 27-17 11 3 22-14 18-5 7-6-10 17-12 7-14 18 15-10 24-12 23-31-6 20-7 6-3 11-12 12 16-8 16-20 10 7 14 5-13-1 28 22-3-8 9 5 12 1 43 14-39 9Z" fill="url(#etch)"/>
+  <path fill="#55574d" d="m78 71 36-16-15 11 27-11 17-11-5 9 9-5-14 14 18-5 15-18-4 11 20-37-8 18-4 4-3 10-13 16 15-8-15 15 26-13 19 5-11-10 22 13 5 2 28 13 27 4-113 3z"/>
+  <path fill="url(#mist)" d="M0 65q61-2 102 16 40-4 76-17l52 13 31 3 36-5 64-18 38 12 81-29v55H0z"/>
+  <path fill="#696b5f" d="m0 61 37 14 32-2 43 8 26 2 34-9 26 2 55 13 28-3 15-2 51-13 26 4 26-5 23-13 58-5v41H0Z"/>
+  <path fill="#383a32" d="M0 72q29-10 69 7t99 13l34 4H0Zm257 22 78-11 54-1 47-16 44-4v33z"/>
+  <use href="#copse" transform="translate(8 91) scale(1.3)"/><use href="#copse" transform="translate(52 91) scale(.77)"/>
+  <use href="#copse" transform="translate(86 93) scale(.53)"/><use href="#copse" transform="translate(111 94) scale(.36)"/>
+  <use href="#copse" transform="translate(480 89) scale(-1.5 1.5)"/><use href="#copse" transform="translate(423 91) scale(-.9 .9)"/>
+  <use href="#copse" transform="translate(393 89) scale(-.52 .52)"/><use href="#copse" transform="translate(369 90) scale(-.42 .42)"/>
+  <path fill="none" stroke="#37372d" stroke-width="1.3" d="M230 25q6 0 10 4 2-5 9-7m-1 15q4-1 7 2 1-3 6-4m102-14q4-1 8 2 2-4 7-4"/>
+  <path fill="none" stroke="#44463b" stroke-width=".8" d="M0 97h147m-120 3h143m-131 3h33m14 0h59m-91 4h59m-38 4h42m-8 3h65m-35 4h34m8-18h55m-43 4h25m-91 4h42m81-11h207m-133 3h141m-59 4h35m-127 0h49m-96-2h35m-43 4h28m41 2h102m-95 3h75m-96 3h56m-86-4h24m-81 3h46m-157-1h32m15-4h27m-7 10h63m-47 4h31"/>
+</svg>

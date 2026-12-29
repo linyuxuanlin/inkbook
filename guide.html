@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--head-->
+</head>
+<body>
+  <!--header-->
+  <main id="main" class="manual wrap">
+    <aside>
+      <div class="folio">Guide</div>
+      <nav aria-label="Guide contents">
+        <a href="#browser">In the browser</a>
+        <a href="#settings">Book settings</a>
+        <a href="#transfer">On your reader</a>
+        <a href="#ocr">Scans and OCR</a>
+        <a href="#cli">Command line</a>
+        <a href="#mcp">Local MCP server</a>
+      </nav>
+      <a class="text-link" href="/">Open converter <svg class="icon" aria-hidden="true"><use href="/tools.svg#arrow"/></svg></a>
+    </aside>
+    <article>
+      <h1>From a PDF to an EPUB</h1>
+      <p class="intro">A printed page shrinks on a six-inch screen. A reflowable book gives its words new line breaks. Here’s how to keep those words in order.</p>
+      <section id="browser">
+        <h2>In the browser</h2>
+        <p>Choose a PDF you have permission to convert, up to 100 MB and 800 pages. Your browser holds the document in memory. For a large scan on a phone, try a chapter at a time.</p>
+        <ol>
+          <li>Open the <a href="/">converter</a>. Choose a PDF, drop it into the workspace or select <strong>Try technical sample</strong> for a two-page PDF with code, a table and two columns.</li>
+          <li>Check the title and book language, then select <strong>Convert to EPUB</strong>. The illustrated example changes to your text when conversion finishes.</li>
+          <li>Expand <strong>Review notes</strong> if a count appears above the preview. Use the arrows to move between sections. Scroll within a section to see the rest of it.</li>
+          <li>Check a paragraph spanning two columns or a page break. If a line jumps into another paragraph, change the reading order and convert again. Download the EPUB when satisfied.</li>
+        </ol>
+      </section>
+      <section id="settings">
+        <h2>Book settings</h2>
+        <dl>
+          <dt>Title and language</dt><dd>The title appears in the book metadata and download name. Set the language to match the text. This records the language without translating the book.</dd>
+          <dt>Reading order</dt><dd>Auto-detect evaluates each page. Use one column if aligned cells turn into separate lists. Use two columns for a consistent left-to-right paper. A wide caption crossing both columns may still move.</dd>
+          <dt>Font size</dt><dd>Compact sets the base size to 90% and large to 115%. Your reader may override either. The Aa controls change only the on-screen preview.</dd>
+          <dt>Repeated headers and footers</dt><dd>On documents of three pages or more, Inkbook looks for recurring lines near the edges. Turn this off if a repeated section label disappears.</dd>
+          <dt>Scanned pages</dt><dd>Image preservation adds a page image when fewer than two lines are extracted. On a mixed document, turning it off can leave a gap where a scan belonged.</dd>
+        </dl>
+      </section>
+      <section id="transfer">
+        <h2>On your reader</h2>
+        <p>Copy the downloaded file by USB or use your reading app’s import command. For a Kindle, use an EPUB import method supported by your device. A separate delivery service may upload or convert the file again.</p>
+        <p>Open the table of contents and jump to a later chapter. Increase the font size twice and check whether code and table cells still fit. Keep the PDF for diagrams, exact equations and original page references.</p>
+      </section>
+      <section id="ocr">
+        <h2>Scans and offline OCR</h2>
+        <p>If you can select only a rectangle around the page, try optical character recognition first. Install OCRmyPDF separately with the Tesseract language data for your document. For English, run this command locally.</p>
+        <pre><code>ocrmypdf --skip-text -l eng scan.pdf searchable.pdf</code></pre>
+        <p>Choose <code>searchable.pdf</code> in Inkbook. For Simplified or Traditional Chinese, use <code>chi_sim</code> or <code>chi_tra</code> with the corresponding language pack. Check names, digits and symbols against the scan before relying on the text.</p>
+      </section>
+      <section id="cli">
+        <h2>Command line</h2>
+        <p>With Node.js 22 or newer, install from the source repository. Use a text-based input and a new output path. The CLI refuses to overwrite an existing file.</p>
+        <pre><code>npm install -g github:linyuxuanlin/inkbook
+inkbook paper.pdf paper.epub --lang en --columns auto</code></pre>
+        <p>Pass <code>--title "Field Notes"</code> to set the book title. Column modes are <code>auto</code>, <code>one</code> and <code>two</code>. The JSON report includes the output path, page count, chapter count, text character count and warnings. The CLI has no page-image fallback.</p>
+      </section>
+      <section id="mcp">
+        <h2>Local MCP server</h2>
+        <p>Clone the <a href="https://github.com/linyuxuanlin/inkbook">repository</a> and run <code>npm ci</code> in its directory. Configure the client to start a local stdio server using your absolute script path.</p>
+        <pre><code>{
+  "command": "node",
+  "args": ["/absolute/path/to/inkbook/bin/mcp.mjs"]
+}</code></pre>
+        <p>Call <code>convert_pdf_to_epub</code> with authorized absolute paths for <code>input</code> and <code>output</code>. The other fields are optional.</p>
+        <pre><code>{
+  "input": "/books/paper.pdf",
+  "output": "/books/paper.epub",
+  "title": "Field Notes",
+  "lang": "en",
+  "columns": "two"
+}</code></pre>
+        <p>Return the warnings along with the output location. Verify that the file opens. Inkbook provides no hosted conversion API. Check your client’s privacy settings before sharing file paths or reports.</p>
+      </section>
+      <a class="text-link" href="/quality">Tests and limitations <svg class="icon" aria-hidden="true"><use href="/tools.svg#arrow"/></svg></a>
+    </article>
+  </main>
+  <!--footer-->
+</body>
+</html>

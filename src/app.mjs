@@ -1,5 +1,5 @@
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { extractPdf, compose, makeEpub } from './core.mjs';
+import { extractPdf, compose, makeEpub, MAX_PDF_BYTES, MAX_PAGES } from './core.mjs';
 
 const $ = id => document.getElementById(id);
 const zh = document.documentElement.lang === 'zh-CN';
@@ -48,7 +48,7 @@ function select(candidate) {
     status(t('Choose a PDF file to continue.', '请选择 PDF 文件。'), true);
     return;
   }
-  if (candidate.size > 100 * 1024 * 1024) {
+  if (candidate.size > MAX_PDF_BYTES) {
     status(t('This file exceeds 100 MB. Split it into smaller PDFs first.', '文件超过 100 MB，请先拆分为较小的 PDF。'), true);
     return;
   }
@@ -268,7 +268,7 @@ $('go').onclick = async () => {
       standardFontDataUrl: '/pdf-resources/standard_fonts/', wasmUrl: '/pdf-resources/wasm/',
     });
     const pdf = await task.promise;
-    if (pdf.numPages > 800) {
+    if (pdf.numPages > MAX_PAGES) {
       status(t('More than 800 pages. Split the PDF before converting.', '超过 800 页，请拆分 PDF 后再转换。'), true);
       return;
     }

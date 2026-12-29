@@ -80,3 +80,30 @@ test('oversized and cancelled conversions stop before extraction', async () => {
   await assert.rejects(extractPdf({ numPages: 801 }), /800 pages/);
   await assert.rejects(extractPdf({ numPages: 1 }, { signal: AbortSignal.abort() }), /cancelled/);
 });
+
+test('agent discovery and guide examples agree with the installed tools', async () => {
+  const spec = JSON.parse(await read('public/ai-tool.json'));
+  const pkg = JSON.parse(await read('package.json'));
+  const {cli, mcp} = spec.interfaces;
+  assert.equal(pkg.version, spec.version);
+  assert.ok(cli.installation.includes(pkg.name + '-' + pkg.version + '.tgz'));
+  assert.equal(pkg.bin[mcp.command], 'bin/mcp.mjs');
+  assert.equal(pkg.bin[cli.command.split(' ')[0]], 'bin/inkbook.mjs');
+  const {validateBatch, validateJob, MAX_JOBS, MAX_MANIFEST} = await import('../bin/jobs.mjs');
+  const {MAX_PDF_BYTES, MAX_PAGES} = await import('../src/core.mjs');
+  assert.equal(spec.limits.maxBytesPerPdf, MAX_PDF_BYTES);
+  assert.equal(spec.limits.maxPagesPerPdf, MAX_PAGES);
+  assert.equal(spec.limits.maxManifestBytes, MAX_MANIFEST);
+  assert.equal(spec.limits.maxJobs, MAX_JOBS);
+  validateBatch(cli.manifest, false);
+  validateBatch(mcp.examples.convert_pdf_to_epub_batch, true);
+  validateJob(mcp.examples.convert_pdf_to_epub, true);
+  for (const page of ['guide.html', 'README.md', 'public/llms.txt']) {
+    const text = await read(page);
+    for (const command of [...cli.installation.split(' && '), cli.batch, ...mcp.tools, mcp.absoluteConfigCommand, '100 MB', '800 pages'])
+      assert.ok(text.includes(command), page + ' missing ' + command);
+    const examples = [...text.matchAll(/(?:<pre><code>|```json\n)({[\s\S]*?})(?:<\/code><\/pre>|\n```)/g)];
+    assert.deepEqual(examples.map(match => JSON.parse(match[1])),
+      [cli.manifest, mcp.config, mcp.examples.convert_pdf_to_epub_batch], page);
+  }
+});

@@ -1,10 +1,47 @@
 # Inkbook
-> A free, open-source, local-first PDF to reflowable EPUB 3 converter for small e-ink readers, focused on technical documents.
-- [Web converter](https://inkbook.wiki-power.com/): browser-only; PDFs are processed locally, not uploaded.
-- [简体中文转换器](https://inkbook.wiki-power.com/zh): 本地 PDF 转 EPUB 3，支持预览和下载。
-- [User and agent guide](https://inkbook.wiki-power.com/guide): supported inputs, setup, offline OCR, CLI and MCP.
-- [Quality and limitations](https://inkbook.wiki-power.com/quality): test methodology and known limitations.
-- [Source and license](https://github.com/linyuxuanlin/inkbook): MIT code, install from source.
-- [Machine-readable tool description](https://inkbook.wiki-power.com/ai-tool.json)
-Input: PDF with selectable text, up to 100 MB and 800 pages. Output: EPUB 3 with reflowable XHTML, navigation and simple technical formatting. Layout is inferred, not guaranteed. For scans, OCRmyPDF is a separate offline preprocessing step; the web converter can retain image-only pages as images. No remote file upload API is provided.
-Agents: for authorized local files, install source and run inkbook input.pdf output.epub --lang en; verify warnings and report. For MCP, start node bin/mcp.mjs locally. Never send private PDFs elsewhere or download protected books without authorization.
+
+> Local PDF to reflowable EPUB 3 for small e-ink readers. Convert only files the user has authorized.
+
+- [Web converter](https://inkbook.wiki-power.com/) processes one selected PDF in browser memory.
+- [简体中文转换器](https://inkbook.wiki-power.com/zh) 支持本地转换、预览和下载。
+- [Guide](https://inkbook.wiki-power.com/guide) covers settings, offline OCR and transfer.
+- [Batch conversion](https://inkbook.wiki-power.com/guide#batch) covers manifests and retries.
+- [Local MCP setup](https://inkbook.wiki-power.com/guide#mcp) covers stdio configuration.
+- [Quality notes](https://inkbook.wiki-power.com/quality) explain layout limits.
+- [Source and license](https://github.com/linyuxuanlin/inkbook) provides the MIT source.
+- [Machine-readable tools and examples](https://inkbook.wiki-power.com/ai-tool.json)
+
+Each PDF can be up to 100 MB and 800 pages. CLI and MCP require extractable text. Run offline OCR for scans. The web converter can preserve scanned pages as fixed images. Inspect inferred reading order, code and tables. Conversion runs offline without uploads, keys or a hosted API. Keep paths, hashes and reports private.
+
+## Local CLI
+
+Use Node.js 22.13 or newer. In a POSIX shell at the root of the source checkout, run
+
+```sh
+npm pack
+npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.0.tgz
+export PATH="$PWD/inkbook-tools/node_modules/.bin:$PATH"
+inkbook paper.pdf paper.epub --lang en --columns auto
+```
+
+Run `inkbook batch jobs.json` with 1 to 25 explicit jobs in a UTF-8 JSON file up to 256 KiB. Relative paths start at its directory. Use regular local files without links and distinct new outputs in existing directories with hard link support. No folder search or overwrite. Jobs run sequentially with a 120-second conversion limit each.
+
+```json
+{"jobs":[{"input":"paper.pdf","output":"field.epub","columns":"two"},{"input":"notes.pdf","output":"notes.epub","lang":"zh-CN"}]}
+```
+
+Exit 0 means all succeeded, 1 means one or more failed and 2 means an invalid request or manifest. Read stdout JSON for total, succeeded, failed and ordered results. Check each status, output, warnings, inputSha256, outputSha256 or error. Retry only failed items.
+
+## Local stdio MCP
+
+Run `inkbook mcp-config` for a configuration with absolute paths. Clients inheriting the shell PATH can use
+
+```json
+{"mcpServers":{"inkbook":{"command":"inkbook-mcp","args":[]}}}
+```
+
+Call `convert_pdf_to_epub_batch` with authorized absolute paths. For `convert_pdf_to_epub`, pass a single job directly. Only title, lang and columns (auto, one, two) are optional. Inspect structuredContent or JSON text even when isError is true. Successful books remain available.
+
+```json
+{"jobs":[{"input":"/books/paper.pdf","output":"/books/field.epub","columns":"two"},{"input":"/books/notes.pdf","output":"/books/notes.epub","lang":"zh-CN"}]}
+```

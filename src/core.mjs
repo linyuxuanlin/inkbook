@@ -1,4 +1,6 @@
 import JSZip from 'jszip';
+export const MAX_PDF_BYTES = 100 * 1024 * 1024;
+export const MAX_PAGES = 800;
 export const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c])).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
 const median=a=>a.length?a.slice().sort((a,b)=>a-b)[Math.floor(a.length/2)]:12;
 const norm=s=>s.trim().replace(/\d+/g,'#').replace(/\s+/g,' ');
@@ -30,7 +32,7 @@ export function compose(pages,{stripHeaders=true,title='Untitled',language='en'}
  close();return {title,language,chapters:chapters.filter(c=>c.blocks.length),warnings:[...new Set(warn)],textChars,pageCount:pages.length};
 }
 export async function extractPdf(pdf,{columns='auto',imageFallback=false,renderPage,progress=()=>{},signal}={}){
- let pages=[]; if(pdf.numPages>800)throw Error('Maximum 800 pages per conversion. Split larger files first.');
+ let pages=[]; if(pdf.numPages>MAX_PAGES)throw Error('Maximum 800 pages per conversion. Split larger files first.');
  for(let i=1;i<=pdf.numPages;i++){if(signal?.aborted)throw Error('Conversion cancelled.');let page=await pdf.getPage(i), vp=page.getViewport({scale:1}),tc=await page.getTextContent(),r=pageLines(tc.items.map(t=>({...t,fontFamily:tc.styles[t.fontName]?.fontFamily})),vp.width,vp.height,{columns});let image;
  if(imageFallback&&renderPage&&(r.lines.length<2))image=await renderPage(page); pages.push({...r,height:vp.height,image});progress(i,pdf.numPages);page.cleanup()}
  return pages;

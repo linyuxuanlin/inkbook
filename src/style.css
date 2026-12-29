@@ -347,6 +347,7 @@ pre code { font-size: inherit }
   .foot { flex-wrap: wrap; gap: 14px 20px; padding: 22px 10px 30px }
 }
 @media (max-width: 530px) {
+  .manual pre { padding-inline: 12px; font-size: 13px }
   .mast .wrap { padding: 0 6px; gap: 12px; justify-content: space-between }
   .mast nav { gap: 15px }
   .utilities { margin-left: 0 }

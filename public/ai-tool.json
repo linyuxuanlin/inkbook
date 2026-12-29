@@ -1,1 +1,51 @@
-{"name":"inkbook","version":"0.1.0","description":"Convert local text-based PDF documents to reflowable EPUB 3 for e-ink readers. No server uploads.","homepage":"https://inkbook.wiki-power.com/","source":"https://github.com/linyuxuanlin/inkbook","license":"MIT","formats":{"input":["application/pdf"],"output":["application/epub+zip"]},"interfaces":{"web":"https://inkbook.wiki-power.com/","cli":{"installation":"npm install -g github:linyuxuanlin/inkbook","command":"inkbook input.pdf output.epub --lang en"},"mcp":{"transport":"stdio","command":"node","args":["bin/mcp.mjs"],"tools":["convert_pdf_to_epub"]}},"limitations":["Text layer required for CLI; OCR separately offline","Reading order, tables, headings and code heuristically inferred","No formula OCR or semantic reconstruction of arbitrary equations","No remote upload API"]}
+{
+  "name": "inkbook",
+  "version": "0.2.0",
+  "description": "Convert authorized local text PDFs to new reflowable EPUB 3 books, individually or in explicit batches.",
+  "homepage": "https://inkbook.wiki-power.com/",
+  "source": "https://github.com/linyuxuanlin/inkbook",
+  "guide": "https://inkbook.wiki-power.com/guide#batch",
+  "license": "MIT",
+  "formats": {"input": ["application/pdf"], "output": ["application/epub+zip"]},
+  "limits": {"maxBytesPerPdf": 104857600, "maxPagesPerPdf": 800, "maxJobs": 25, "maxManifestBytes": 262144, "conversionSecondsPerJob": 120},
+  "interfaces": {
+    "web": "https://inkbook.wiki-power.com/",
+    "cli": {
+      "requirements": "Node.js >=22.13.0 and npm. Run in a POSIX shell at the root of the source checkout.",
+      "installation": "npm pack && npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.0.tgz && export PATH=\"$PWD/inkbook-tools/node_modules/.bin:$PATH\"",
+      "command": "inkbook paper.pdf paper.epub --lang en --columns auto",
+      "batch": "inkbook batch jobs.json",
+      "manifest": {"jobs": [
+        {"input": "paper.pdf", "output": "field.epub", "columns": "two"},
+        {"input": "notes.pdf", "output": "notes.epub", "lang": "zh-CN"}
+      ]},
+      "paths": "Relative job paths resolve from the manifest directory.",
+      "batchExitCodes": {"0": "All succeeded", "1": "One or more jobs failed", "2": "Invalid request or manifest, no jobs ran"}
+    },
+    "mcp": {
+      "transport": "stdio",
+      "command": "inkbook-mcp",
+      "args": [],
+      "config": {"mcpServers": {"inkbook": {"command": "inkbook-mcp", "args": []}}},
+      "absoluteConfigCommand": "inkbook mcp-config",
+      "tools": ["convert_pdf_to_epub", "convert_pdf_to_epub_batch"],
+      "examples": {
+        "convert_pdf_to_epub": {"input": "/books/paper.pdf", "output": "/books/paper.epub", "title": "Field Notes"},
+        "convert_pdf_to_epub_batch": {"jobs": [
+          {"input": "/books/paper.pdf", "output": "/books/field.epub", "columns": "two"},
+          {"input": "/books/notes.pdf", "output": "/books/notes.epub", "lang": "zh-CN"}
+        ]}
+      },
+      "paths": "Use only authorized absolute paths. Use the absolute config command if the client does not inherit PATH.",
+      "result": "JSON text and structuredContent. isError is true if any job fails. Inspect every result before retrying."
+    }
+  },
+  "job": "Required input and output. Optional title, lang (default en) and columns (auto, one, two). No other fields.",
+  "batchReport": "JSON total, succeeded, failed and ordered results. Each item gives index, input, output, status and either error.code and error.message or pages, chapters, textChars, warnings, inputSha256 and outputSha256. Retry only failed items.",
+  "limitations": [
+    "Up to 100 MB and 800 pages per PDF. CLI and MCP require extractable text. Run offline OCR for scans. The browser can preserve scanned pages as fixed images.",
+    "Process explicit jobs sequentially. Use regular local files without links, existing directories and distinct new EPUB paths on a filesystem with hard link support.",
+    "Layout, headings, reading order and code are inferred. No equation OCR.",
+    "Conversion runs locally without a key, upload, network service, directory search or overwrite. Keep paths and reports private."
+  ]
+}

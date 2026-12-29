@@ -26,8 +26,8 @@
         <details><summary>代码、表格、插图能保留吗？</summary><p>程序会识别等宽字体、常见代码格式和对齐的单元格。合并单元格、竖排文字和复杂公式容易出错。带正文的页面通常会丢失插图，示例中的山景是章节装饰。</p></details>
         <details><summary>扫描版能调整字号吗？</summary><p>保留为图片的扫描页无法调整文字大小。可先安装 OCRmyPDF 和 Tesseract 中文语言包，给扫描件加上文字层。以下命令适用于简体中文，繁体中文请改用 <code>chi_tra</code>。</p><pre>ocrmypdf --skip-text -l chi_sim scan.pdf searchable.pdf</pre></details>
         <details><summary>文件会上传到服务器吗？</summary><p>不会。网页加载程序和示例文件，读取 PDF、排版及打包都在当前浏览器内完成。无需注册，也没有转换跟踪。请仅处理你有权转换的文件。</p></details>
-        <details><summary>如何在命令行或本地助手中使用？</summary><p>安装 Node.js 22 或更高版本后，在终端运行以下命令。输出文件名须尚未使用。</p><pre>npm install -g github:linyuxuanlin/inkbook
-inkbook paper.pdf paper.epub --lang zh-CN</pre><p>本地助手可通过 <a href="/guide#mcp">MCP 标准输入输出接口</a>调用转换工具。输入和输出均需使用已授权的绝对路径。</p></details>
+        <details><summary>如何在命令行或本地助手中使用？</summary><p>请使用 Node.js 22.13 或更高版本，在<a href="/guide#cli">源码目录按指南安装</a>。命令行和本地助手需要可提取的文字。请先为纯扫描件添加文字层。输出文件名须尚未使用。</p><pre>inkbook paper.pdf paper.epub --lang zh-CN
+inkbook batch jobs.json</pre><p>可按<a href="/guide#batch">批量转换指南</a>列出最多 25 项任务。本地助手可通过 <a href="/guide#mcp">inkbook-mcp</a> 调用转换工具。输入和输出均需使用已授权的绝对路径。</p></details>
         <a class="text-link" href="/quality">测试与限制（英文）<svg class="icon" aria-hidden="true"><use href="/tools.svg#arrow"/></svg></a>
       </section>
     </div>

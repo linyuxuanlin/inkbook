@@ -4,3 +4,5 @@ dist/
 *.epub
 .env*
 playwright-output/
+inkbook-tools/
+inkbook-reflow-*.tgz

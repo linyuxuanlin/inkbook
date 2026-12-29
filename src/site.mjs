@@ -6,7 +6,7 @@ const source = 'https://github.com/linyuxuanlin/inkbook';
 const pages = {
   index: ['PDF to EPUB for e-readers | Inkbook', 'Convert a text-based PDF to reflowable EPUB 3 for a six-inch e-ink screen. Review chapters, code and tables in your browser. Free, open source, no PDF uploads.'],
   zh: ['PDF 转 EPUB 电子书，适合小屏墨水屏阅读 | Inkbook', '在浏览器本地把有文字层的 PDF 重排为 EPUB 3 电子书。可调整字号、指定双栏阅读顺序，预览章节、代码和简单表格。免费开源，文件无需上传。'],
-  guide: ['How to convert PDF to EPUB for e-ink | Inkbook guide', 'Choose settings, check reading order and transfer an EPUB to your reader. Includes examples for the local CLI, offline OCR and MCP server.'],
+  guide: ['How to convert PDF to EPUB for e-ink | Inkbook guide', 'Choose settings, check reading order and transfer an EPUB to your reader. Includes local batch conversion, CLI and MCP examples, and offline OCR.'],
   quality: ['PDF reflow tests and limitations | Inkbook quality notes', 'Check how Inkbook handles two-column pages, tables, code, equations and scans. Reproduce the sample conversion and understand the limits of the tests.'],
 };
 

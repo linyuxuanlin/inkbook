@@ -1,14 +1,93 @@
 #!/usr/bin/env node
-import readline from 'node:readline';
-import path from 'node:path';
-import {convertLocal} from './local.mjs';
-const schema={type:'object',properties:{input:{type:'string',description:'Absolute path to a user-authorized local PDF'},output:{type:'string',description:'Absolute path to a new local .epub file; never overwrites'},title:{type:'string'},lang:{type:'string',default:'en'},columns:{type:'string',enum:['auto','one','two'],default:'auto'}},required:['input','output'],additionalProperties:false};
-function reply(id,result,error){if(id!==undefined)process.stdout.write(JSON.stringify({jsonrpc:'2.0',id,...(error?{error}:{result})})+'\n')}
-for await(const line of readline.createInterface({input:process.stdin,crlfDelay:Infinity})){
- let m;try{m=JSON.parse(line);if(m.method==='initialize'){reply(m.id,{protocolVersion:m.params?.protocolVersion||'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'inkbook',version:'0.1.0'}})}
- else if(m.method==='ping')reply(m.id,{});
- else if(m.method==='tools/list')reply(m.id,{tools:[{name:'convert_pdf_to_epub',description:'Convert an authorized local text-based PDF into reflowable EPUB3; return warnings. No upload and no overwrite.',inputSchema:schema}]});
- else if(m.method==='tools/call'&&m.params?.name==='convert_pdf_to_epub'){try{const a=m.params.arguments;if(!path.isAbsolute(a?.input||'')||!path.isAbsolute(a?.output||''))throw Error('Absolute paths required.');const result=await convertLocal(a);reply(m.id,{content:[{type:'text',text:JSON.stringify(result,null,2)}]})}catch(e){reply(m.id,{isError:true,content:[{type:'text',text:e.message}]})}}
- else if(m.id!==undefined)reply(m.id,null,{code:-32601,message:'Method not found'});
- }catch(e){reply(m?.id??null,null,{code:-32700,message:'Invalid JSON-RPC request'})}
+import {once} from 'node:events';
+import {convertLocal, convertBatch} from './local.mjs';
+import {jobSchema, batchSchema, isObject, publicError, MAX_JOBS} from './jobs.mjs';
+import pkg from '../package.json' with {type: 'json'};
+
+const limits = 'Authorized absolute local paths only. Text PDFs up to 100 MB and 800 pages each. Run offline OCR for scans. No upload or overwrite.';
+const tools = [
+  {
+    name: 'convert_pdf_to_epub',
+    description: 'Convert one PDF to a new EPUB 3. Return location, SHA-256 hashes, counts and warnings. ' + limits,
+    inputSchema: jobSchema,
+  },
+  {
+    name: 'convert_pdf_to_epub_batch',
+    description: 'Convert 1 to ' + MAX_JOBS + ' explicit jobs sequentially. Return ordered statuses, hashes, warnings and errors. Keep successes and retry only failed jobs. ' + limits,
+    inputSchema: batchSchema,
+  },
+];
+
+function toolResult(data, isError = false) {
+  return {content: [{type: 'text', text: JSON.stringify(data)}], structuredContent: data, isError};
+}
+
+async function dispatch(message) {
+  const {method, params} = message;
+  const fail = (code, message) => ({error: {code, message}});
+  if (params !== undefined && !isObject(params)) return fail(-32602, 'Invalid parameters');
+  if (method === 'initialize') {
+    const versions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+    return {result: {
+      protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
+      capabilities: {tools: {}}, serverInfo: {name: 'inkbook', version: pkg.version},
+    }};
+  }
+  if (method === 'ping') return {result: {}};
+  if (method === 'tools/list') return {result: {tools}};
+  if (method !== 'tools/call') return fail(-32601, 'Method not found');
+  if (!tools.some(tool => tool.name === params?.name) ||
+      Object.keys(params).some(key => !['name', 'arguments', '_meta'].includes(key))) {
+    return fail(-32602, 'Invalid tool name or parameters');
+  }
+  try {
+    const run = params.name === tools[0].name ? convertLocal : convertBatch;
+    const report = await run(params.arguments, {absolute: true});
+    return {result: toolResult(report, report.failed > 0)};
+  } catch (error) {
+    return {result: toolResult({error: publicError(error)}, true)};
+  }
+}
+
+// Bound a newline-delimited frame even if a client never sends its terminator.
+async function* frames(stream) {
+  const max = 1024 * 1024;
+  let parts = [], size = 0;
+  for await (const chunk of stream) {
+    let start = 0;
+    while (start < chunk.length) {
+      const newline = chunk.indexOf(10, start);
+      const end = newline < 0 ? chunk.length : newline;
+      size += end - start;
+      if (size <= max) parts.push(chunk.subarray(start, end));
+      if (newline < 0) break;
+      if (size) yield size <= max ? Buffer.concat(parts) : null;
+      parts = [];
+      size = 0;
+      start = newline + 1;
+    }
+  }
+  if (size) yield size <= max ? Buffer.concat(parts) : null;
+}
+
+async function handle(frame) {
+  let message;
+  try {
+    if (!frame) throw new Error();
+    message = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(frame));
+  } catch {
+    return {id: null, error: {code: -32700, message: 'Invalid JSON or request exceeds 1 MiB'}};
+  }
+  if (!isObject(message) || message.jsonrpc !== '2.0' || typeof message.method !== 'string' ||
+      ('id' in message && typeof message.id !== 'string' && !Number.isSafeInteger(message.id))) {
+    return {id: null, error: {code: -32600, message: 'Invalid request'}};
+  }
+  if (!('id' in message)) return; // Notifications never initiate file writes.
+  return {id: message.id, ...await dispatch(message)};
+}
+
+for await (const frame of frames(process.stdin)) {
+  const response = await handle(frame);
+  if (response && !process.stdout.write(JSON.stringify({jsonrpc: '2.0', ...response}) + '\n'))
+    await once(process.stdout, 'drain');
 }

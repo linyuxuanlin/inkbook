@@ -1,6 +1,6 @@
 # Inkbook / Reflow
 
-An open-source, local-first converter that turns text-based PDFs into reflowable EPUB 3 for small e-ink readers, particularly technical documents. [Open the web converter](https://inkbook.wiki-power.com/) · [Guide](https://inkbook.wiki-power.com/guide.html) · [Quality notes](https://inkbook.wiki-power.com/quality.html)
+An open-source, local-first converter that turns text-based PDFs into reflowable EPUB 3 for small e-ink readers, particularly technical documents. [Open the web converter](https://inkbook.wiki-power.com/) · [Guide](https://inkbook.wiki-power.com/guide) · [Quality notes](https://inkbook.wiki-power.com/quality)
 
 ## Features
 
@@ -43,6 +43,6 @@ Static output: `dist/`. The sample PDF is original synthetic content made for th
 
 ## Limitations and privacy
 
-PDFs do not encode logical reading order reliably. Inspect output before use. Complex formulas, wide or merged-cell tables, vertical scripts, mixed layouts and illustrations may not transfer accurately; no equation OCR. Scanned images themselves are not reflowable. Text-page illustrations are not retained. Browser only processes selected files locally; no analytics or remote document endpoint. Read [quality notes](https://inkbook.wiki-power.com/quality.html).
+PDFs do not encode logical reading order reliably. Inspect output before use. Complex formulas, wide or merged-cell tables, vertical scripts, mixed layouts and illustrations may not transfer accurately; no equation OCR. Scanned images themselves are not reflowable. Text-page illustrations are not retained. Browser only processes selected files locally; no analytics or remote document endpoint. Read [quality notes](https://inkbook.wiki-power.com/quality).
 
 MIT licensed. Please only convert documents you have permission to use.

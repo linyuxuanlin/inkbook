@@ -1,0 +1,1 @@
+{"name":"inkbook-reflow","compatibility_date":"2026-12-29","assets":{"directory":"./dist"},"workers_dev":false,"preview_urls":false,"routes":[{"pattern":"inkbook.wiki-power.com","custom_domain":true}]}

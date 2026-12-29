@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.DS_Store
+*.epub
+.env*
+playwright-output/

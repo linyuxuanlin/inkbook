@@ -6,3 +6,4 @@ dist/
 playwright-output/
 inkbook-tools/
 inkbook-reflow-*.tgz
+/release/

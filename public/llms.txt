@@ -15,14 +15,18 @@ Each PDF can be up to 100 MB and 800 pages. CLI and MCP require extractable text
 
 ## Local CLI
 
-Use Node.js 22.13 or newer. In a POSIX shell at the root of the source checkout, run
+Both commands require Node.js 22.13 or newer, npm and a POSIX shell. Installation needs cached dependencies or registry access. Inkbook conversion uses no telemetry or paid service.
+
+Check [GitHub Releases](https://github.com/linyuxuanlin/inkbook/releases) for v0.2.1. If available, save `inkbook-reflow-0.2.1.tgz` and `SHA256SUMS` together in a new private directory. Run `shasum -a 256 -c SHA256SUMS` there and require an OK result. Alternatively, run `npm pack` at the source checkout root. Install from the directory containing the tarball.
 
 ```sh
-npm pack
-npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz
+npm install --include=optional --ignore-scripts --no-audit --no-fund --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz
 export PATH="$PWD/inkbook-tools/node_modules/.bin:$PATH"
+inkbook --help
 inkbook paper.pdf paper.epub --lang en --columns auto
 ```
+
+Keep optional native PDF.js dependency `@napi-rs/canvas` installed. Help output alone does not prove conversion works. Download the original synthetic fixture https://inkbook.wiki-power.com/sample.pdf to an authorized private directory and run `inkbook sample.pdf inkbook-smoke.epub --lang en --columns auto` with a new output name. Verify its EPUB and report.
 
 Run `inkbook batch jobs.json` with 1 to 25 explicit jobs in a UTF-8 JSON file up to 256 KiB. Relative paths start at its directory. Use regular local files without links and distinct new outputs in private, stable POSIX directories with hard link support. Avoid shared folders, concurrent changes, parent traversal and internal dot components. A leading `./` is allowed for relative paths. No folder search or overwrite. Jobs run sequentially with a 120-second conversion limit each.
 

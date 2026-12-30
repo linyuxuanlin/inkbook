@@ -66,6 +66,7 @@ export function renderPage(html, { filename }) {
   const footer = `<footer class="foot wrap">
     <span><img src="/icon.svg" width="21" height="21" alt="">Inkbook <span>MIT</span></span>
     <a href="${source}">GitHub</a>
+    <a href="${source}/releases">${t('CLI &amp; MCP releases','CLI 与 MCP 发布页')}</a>
     <a href="/llms.txt">llms.txt</a>
     <a href="/ai-tool.json">${t('Tool specification','工具说明')}</a>
   </footer>`;

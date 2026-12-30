@@ -22,12 +22,15 @@ const file = name => path.join(dir, name);
 const job = (input, output, options) => ({input, output, ...options});
 const absolute = ({input, output, ...options}) => job(file(input), file(output), options);
 const sha = data => createHash('sha256').update(data).digest('hex');
+let sampleHash;
 const missing = name => assert.rejects(fs.stat(file(name)), {code: 'ENOENT'});
 const options = {env, cwd: root, encoding: 'utf8', timeout: 30_000, maxBuffer: 4 * 1024 * 1024};
 
 before(async () => {
   await fs.mkdir(dir);
-  await fs.writeFile(file('paper 书.pdf'), await sample());
+  const paper = await sample();
+  sampleHash = sha(paper);
+  await fs.writeFile(file('paper 书.pdf'), paper);
   await fs.writeFile(file('broken.pdf'), '%PDF-1.7\nprivate payload\n%%EOF');
   await fs.writeFile(file('keep.epub'), 'untouched');
   const pdf = await PDFDocument.create();
@@ -108,7 +111,8 @@ async function verifyMixed(report, jobs) {
     assert.ok(result.textChars > 0 && result.chapters > 0);
     const bytes = await fs.readFile(result.output);
     assert.equal(result.outputSha256, sha(bytes));
-    assert.equal(result.inputSha256, sha(await fs.readFile(file('paper 书.pdf'))));
+    assert.equal(result.inputSha256, sampleHash);
+    assert.equal(sha(await fs.readFile(file('paper 书.pdf'))), sampleHash);
     const zip = await JSZip.loadAsync(bytes, {checkCRC32: true});
     assert.equal(await zip.file('mimetype').async('string'), 'application/epub+zip');
     for (const name of Object.keys(zip.files).filter(n => /\.(xml|xhtml|opf)$/.test(n)))
@@ -124,6 +128,7 @@ async function verifyMixed(report, jobs) {
 }
 
 test('CLI resolves manifest paths independently of cwd, keeps partial success and retries safely', async () => {
+  assert.match(run(cli, ['--help']), /inkbook mcp-config/);
   const jobs = mixed('cli');
   const report = await batch({jobs}, 1);
   await verifyMixed(report, jobs);

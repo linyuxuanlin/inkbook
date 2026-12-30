@@ -13,7 +13,8 @@
     "build": "vite build",
     "test": "node --test tests/*.test.mjs",
     "preview": "vite preview",
-    "test:pack": "node tests/pack.mjs"
+    "test:pack": "node tests/pack.mjs",
+    "release:prepare": "node scripts/release.mjs"
   },
   "dependencies": {
     "jszip": "^3.10.1",

@@ -8,6 +8,7 @@ import { extractPdf, compose, makeEpub } from '../src/core.mjs';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 const origin = 'https://inkbook.wiki-power.com';
+const releases = 'https://github.com/linyuxuanlin/inkbook/releases';
 
 test('public pages have canonical metadata and matching converter controls', async () => {
   const sitemap = await read('public/sitemap.xml');
@@ -18,6 +19,8 @@ test('public pages have canonical metadata and matching converter controls', asy
     const html = renderPage(await read(filename), { filename });
     const url = origin + '/' + (name === 'index' ? '' : name);
     assert.ok(html.includes(`rel="canonical" href="${url}"`));
+    assert.ok(html.includes(`href="${releases}"`));
+    assert.doesNotMatch(html, /\/releases\/(latest\/)?download\//);
     assert.ok(sitemap.includes(`<loc>${url}</loc>`));
     assert.equal(html.match(/<h1\b/g)?.length, 1);
     const schema = JSON.parse(html.match(/application\/ld\+json">(.+?)<\/script>/)[1]);
@@ -86,8 +89,19 @@ test('agent discovery and guide examples agree with the installed tools', async 
   const spec = JSON.parse(await read('public/ai-tool.json'));
   const pkg = JSON.parse(await read('package.json'));
   const {cli, mcp} = spec.interfaces;
+  const archive = pkg.name + '-' + pkg.version + '.tgz';
+  const tag = 'v' + pkg.version;
   assert.equal(pkg.version, spec.version);
-  assert.ok(cli.installation.includes(pkg.name + '-' + pkg.version + '.tgz'));
+  assert.equal(spec.releases, releases);
+  assert.ok(cli.requirements.includes(pkg.engines.node));
+  for (const item of [tag, archive, 'shasum -a 256 -c SHA256SUMS', 'npm pack'])
+    assert.ok(cli.package.includes(item), 'CLI package instructions missing ' + item);
+  assert.ok(cli.installation.includes('./' + archive));
+  for (const flag of ['--include=optional', '--ignore-scripts', '--no-audit', '--no-fund']) assert.ok(cli.installation.includes(flag));
+  assert.ok(cli.requirements.includes('@napi-rs/canvas'));
+  assert.equal(cli.smokeTest.sample, 'https://inkbook.wiki-power.com/sample.pdf');
+  assert.ok((await read('README.md')).includes('npm run release:prepare -- ' + tag));
+  assert.deepEqual(mcp.tools, ['convert_pdf_to_epub', 'convert_pdf_to_epub_batch']);
   assert.equal(pkg.bin[mcp.command], 'bin/mcp.mjs');
   assert.equal(pkg.bin[cli.command.split(' ')[0]], 'bin/inkbook.mjs');
   const {validateBatch, validateJob, MAX_JOBS, MAX_MANIFEST} = await import('../bin/jobs.mjs');
@@ -101,8 +115,11 @@ test('agent discovery and guide examples agree with the installed tools', async 
   validateJob(mcp.examples.convert_pdf_to_epub, true);
   for (const page of ['guide.html', 'README.md', 'public/llms.txt']) {
     const text = await read(page);
-    for (const command of [...cli.installation.split(' && '), cli.batch, ...mcp.tools, mcp.absoluteConfigCommand, '100 MB', '800 pages'])
+    for (const command of [releases, tag, 'shasum -a 256 -c SHA256SUMS', 'npm pack', ...cli.installation.split(' && '),
+      cli.smokeTest.command, '@napi-rs/canvas', cli.batch, ...mcp.tools, mcp.absoluteConfigCommand, '100 MB', '800 pages'])
       assert.ok(text.includes(command), page + ' missing ' + command);
+    assert.doesNotMatch(text, /\/releases\/(latest\/)?download\//);
+    for (const filename of text.match(/inkbook-reflow-[\w.-]+\.tgz/g)) assert.equal(filename, archive);
     const examples = [...text.matchAll(/(?:<pre><code>|```json\n)({[\s\S]*?})(?:<\/code><\/pre>|\n```)/g)];
     assert.deepEqual(examples.map(match => JSON.parse(match[1])),
       [cli.manifest, mcp.config, mcp.examples.convert_pdf_to_epub_batch], page);

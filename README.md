@@ -4,16 +4,23 @@ Inkbook turns text PDFs into reflowable EPUB 3 books for small e-ink readers. It
 
 ## Install the local tools
 
-Use Node.js 22.13 or newer with npm. From the root of the [source checkout](https://github.com/linyuxuanlin/inkbook), run these commands in a POSIX shell. Keep the installed directory in place. The PATH setting applies to this shell.
+The CLI and stdio MCP server come in one package. Use **Node.js 22.13 or newer**, npm and a POSIX shell. Inkbook converts authorized files offline with no telemetry, uploads, account, API key or paid service. Installation needs cached dependencies or access to the npm registry.
+
+**From [GitHub Releases](https://github.com/linyuxuanlin/inkbook/releases)**, look for `inkbook-reflow-0.2.1.tgz` and `SHA256SUMS` under v0.2.1. When available, save both in a new private directory. From there, run `shasum -a 256 -c SHA256SUMS` (or `sha256sum -c SHA256SUMS` on Linux). Continue only if the archive reports `OK`.
+
+**From source**, including when the assets are unavailable, clone the [repository](https://github.com/linyuxuanlin/inkbook) and run `npm pack` at the checkout root to create the tarball.
+
+From the directory containing the tarball, install both commands and check the CLI.
 
 ```sh
-npm pack
-npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz
+npm install --include=optional --ignore-scripts --no-audit --no-fund --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz
 export PATH="$PWD/inkbook-tools/node_modules/.bin:$PATH"
 inkbook --help
 ```
 
-Installation needs the dependencies in your npm cache or access to their registry. Conversion runs offline without an account, API key, telemetry or upload. Use only local files you have permission to convert.
+Keep the optional native PDF.js dependency `@napi-rs/canvas` installed; `--help` alone does not prove conversion works. Download the [original synthetic sample PDF](https://inkbook.wiki-power.com/sample.pdf) into your private directory and run `inkbook sample.pdf inkbook-smoke.epub --lang en --columns auto` using a new output name. Open the EPUB and check the report before processing real files.
+
+Keep `inkbook-tools` in place. The PATH setting applies to this shell. Run `inkbook mcp-config` for [MCP setup](#local-stdio-mcp).
 
 ## Convert one PDF
 
@@ -90,6 +97,18 @@ npm run dev
 ```
 
 The pack test uses the npm cache offline to install a temporary tarball and exercise both executables. Static output goes to `dist/`. The included sample PDF is synthetic.
+
+### Prepare a GitHub release
+
+Start with a clean commit, Git, tar, installed development dependencies and a warm npm cache. Keep the version in the package, lockfile, tool descriptor and install examples in sync. Run `npm test` and `npm run build`, then prepare the assets locally.
+
+```sh
+npm run release:prepare -- v0.2.1
+(cd release/v0.2.1 && shasum -a 256 -c SHA256SUMS)
+npm run test:pack -- release/v0.2.1/inkbook-reflow-0.2.1.tgz
+```
+
+Preparation packs only approved files from HEAD, checks archive contents against source and tests an offline install with synthetic PDFs. The last command repeats the package checks on that same file. Move any existing output aside before rebuilding. After review, tag the printed commit as `v0.2.1` and attach just the tarball and `SHA256SUMS` to its GitHub release. The script does no tagging, uploading or publishing.
 
 ## Limitations
 

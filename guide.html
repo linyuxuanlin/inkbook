@@ -57,10 +57,14 @@
       </section>
       <section id="cli">
         <h2>Command line</h2>
-        <p>Use Node.js 22.13 or newer. In a POSIX shell, run these commands from the root of the <a href="https://github.com/linyuxuanlin/inkbook">source checkout</a>. Keep the installed folder in place. The last line puts both commands on this shell’s search path.</p>
-        <pre><code>npm pack
-npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz
-export PATH="$PWD/inkbook-tools/node_modules/.bin:$PATH"</code></pre>
+        <p>The CLI and MCP server use Node.js 22.13 or newer, npm and a POSIX shell. Installation needs cached dependencies or registry access. Inkbook converts files offline with no telemetry, uploads or paid service.</p>
+        <p>Check <a href="https://github.com/linyuxuanlin/inkbook/releases">GitHub Releases</a> for v0.2.1. When available, save <code>inkbook-reflow-0.2.1.tgz</code> and <code>SHA256SUMS</code> in a new private directory. Run <code>shasum -a 256 -c SHA256SUMS</code> there, or <code>sha256sum -c SHA256SUMS</code> on Linux. Continue only if the archive reports <code>OK</code>.</p>
+        <p>You can also build the tarball by running <code>npm pack</code> at the root of the <a href="https://github.com/linyuxuanlin/inkbook">source checkout</a>. From the folder containing the tarball, install both commands for this shell.</p>
+        <pre><code>npm install --include=optional --ignore-scripts --no-audit --no-fund --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz
+export PATH="$PWD/inkbook-tools/node_modules/.bin:$PATH"
+inkbook --help</code></pre>
+        <p>Keep the optional native PDF.js dependency <code>@napi-rs/canvas</code> installed. Help output alone does not prove conversion works. Save the <a href="/sample.pdf">original synthetic sample PDF</a> in an authorized private directory and run <code>inkbook sample.pdf inkbook-smoke.epub --lang en --columns auto</code> with a new output name. Check the EPUB and report.</p>
+        <p>Keep <code>inkbook-tools</code> in place. For a local assistant, continue to <a href="#mcp">MCP setup</a>.</p>
         <p>Choose an authorized local PDF of up to 100 MB and 800 pages. CLI and MCP require readable text. After repeated margins are removed, pages without body text that contain images or cannot be confirmed blank fail the job with page numbers. Empty pages in mixed books get placeholders and warnings. Check <a href="#ocr">offline OCR</a> results or keep fixed page images in the browser.</p>
         <p>Use private, stable POSIX directories with hard link support. Avoid shared folders and concurrent changes to paths or files. Directory and file checks cannot make cleanup atomic against tampering. Relative paths may start with <code>./</code>. Avoid links, repeated separators, internal dot components and parent traversal.</p>
         <pre><code>inkbook paper.pdf paper.epub --lang en --columns auto</code></pre>

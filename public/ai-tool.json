@@ -4,6 +4,7 @@
   "description": "Convert authorized local text PDFs to new reflowable EPUB 3 books, individually or in explicit batches.",
   "homepage": "https://inkbook.wiki-power.com/",
   "source": "https://github.com/linyuxuanlin/inkbook",
+  "releases": "https://github.com/linyuxuanlin/inkbook/releases",
   "guide": "https://inkbook.wiki-power.com/guide#batch",
   "license": "MIT",
   "formats": {"input": ["application/pdf"], "output": ["application/epub+zip"]},
@@ -11,8 +12,10 @@
   "interfaces": {
     "web": "https://inkbook.wiki-power.com/",
     "cli": {
-      "requirements": "Node.js >=22.13.0 and npm. Run in a POSIX shell at the root of the source checkout.",
-      "installation": "npm pack && npm install --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz && export PATH=\"$PWD/inkbook-tools/node_modules/.bin:$PATH\"",
+      "requirements": "Node.js >=22.13.0, npm and a POSIX shell. Installation needs cached dependencies or registry access, including optional native PDF.js dependency @napi-rs/canvas. Local conversion uses no telemetry or paid service.",
+      "package": "If available, save inkbook-reflow-0.2.1.tgz and SHA256SUMS from the same v0.2.1 GitHub release in a new private directory. Run shasum -a 256 -c SHA256SUMS there and require OK. Alternatively run npm pack at the source checkout root. Install both tools from the directory containing the tarball.",
+      "installation": "npm install --include=optional --ignore-scripts --no-audit --no-fund --prefix ./inkbook-tools ./inkbook-reflow-0.2.1.tgz && export PATH=\"$PWD/inkbook-tools/node_modules/.bin:$PATH\" && inkbook --help",
+      "smokeTest": {"sample": "https://inkbook.wiki-power.com/sample.pdf", "command": "inkbook sample.pdf inkbook-smoke.epub --lang en --columns auto", "note": "Use the original synthetic sample in a private directory and a new output name. Help alone is not proof of working conversion."},
       "command": "inkbook paper.pdf paper.epub --lang en --columns auto",
       "batch": "inkbook batch jobs.json",
       "manifest": {"jobs": [
